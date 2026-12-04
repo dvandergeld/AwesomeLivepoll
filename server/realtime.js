@@ -1,0 +1,378 @@
+import { Server } from 'socket.io';
+import { db, now, parseJson } from './db.js';
+import { userFromCookieHeader } from './auth.js';
+import { parseCookies, sha256, sameOrigin, audienceCookie } from './security.js';
+import * as M from './model.js';
+import { isQuestion, REACTIONS } from '../shared/slides.js';
+
+let io = null;
+const states = new Map(); // presentationId -> live state
+const timers = new Map(); // presentationId -> timeout
+const dirty = new Map(); // presentationId -> timeout (throttle van resultaat-updates)
+const audience = new Map(); // presentationId -> Map(participantId -> aantal sockets)
+const presenters = new Map(); // presentationId -> aantal presentatie-sockets
+const presentingGrace = new Map();
+
+const presRoom = (pid) => `pres:${pid}`;
+const audRoom = (pid) => `aud:${pid}`;
+
+/* ---------- Status ---------- */
+function freshStateFor(slide) {
+  const q = slide && isQuestion(slide.type);
+  const d = slide?.data || {};
+  return {
+    slideId: slide?.id || null,
+    votingOpen: Boolean(q),
+    resultsVisible: Boolean(q && d.resultsMode === 'live'),
+    timerEndsAt: q && d.timer > 0 && d.timerAutoStart ? now() + d.timer * 1000 : null,
+    timerPausedLeft: null,
+    qrVisible: false,
+    spotlightId: null,
+    openDisplay: null,
+    presenting: false,
+  };
+}
+
+function getState(pid) {
+  let st = states.get(pid);
+  if (!st) {
+    const row = db.prepare('SELECT live_state FROM presentations WHERE id = ?').get(pid);
+    st = parseJson(row?.live_state, null);
+    if (st) { st.presenting = false; if (st.timerEndsAt && st.timerEndsAt < now()) st.timerEndsAt = null; }
+    else st = freshStateFor(M.getSlides(pid)[0]);
+    states.set(pid, st);
+    scheduleTimer(pid);
+  }
+  // Huidige slide verwijderd? Terugvallen op de eerste slide.
+  if (!st.slideId || !M.getSlide(st.slideId) || M.getSlide(st.slideId).presentationId !== pid) {
+    Object.assign(st, freshStateFor(M.getSlides(pid)[0]), { presenting: st.presenting });
+  }
+  return st;
+}
+
+function saveState(pid) {
+  const st = states.get(pid);
+  if (st) db.prepare('UPDATE presentations SET live_state = ? WHERE id = ?').run(JSON.stringify(st), pid);
+}
+
+function scheduleTimer(pid) {
+  clearTimeout(timers.get(pid));
+  timers.delete(pid);
+  const st = states.get(pid);
+  if (!st?.timerEndsAt) return;
+  const t = setTimeout(() => onTimerEnd(pid), Math.max(0, st.timerEndsAt - now()));
+  timers.set(pid, t);
+}
+
+function onTimerEnd(pid) {
+  const st = states.get(pid);
+  if (!st) return;
+  const slide = M.getSlide(st.slideId);
+  st.timerEndsAt = null;
+  st.votingOpen = false;
+  if (slide && slide.data.resultsMode === 'after_timer') st.resultsVisible = true;
+  saveState(pid);
+  broadcast(pid);
+}
+
+/* ---------- Payloads ---------- */
+const publicSlide = (s) => {
+  if (!s) return null;
+  const { notes, correct, ...data } = s.data;
+  return { id: s.id, type: s.type, data };
+};
+
+function presenterPayload(pid) {
+  const pres = M.getPresentation(pid);
+  const slides = M.getSlides(pid);
+  const st = getState(pid);
+  const current = slides.find((s) => s.id === st.slideId);
+  return {
+    presentation: pres,
+    theme: M.getTheme(pres.themeId),
+    slides,
+    state: st,
+    results: current ? { [current.id]: M.computeResults(current, { includeAll: true }) } : {},
+    participants: audience.get(pid)?.size || 0,
+    serverNow: now(),
+  };
+}
+
+function audienceCanSeeResults(pres, slide, st) {
+  return Boolean(st.resultsVisible && slide && isQuestion(slide.type) && (pres.settings.audienceSeesResults || slide.data.showResultsOnPhones));
+}
+
+const myResponseStmt = () => db.prepare('SELECT value, status FROM responses WHERE slide_id = ? AND participant_id = ?');
+
+function audiencePayloadBase(pid) {
+  const pres = M.getPresentation(pid);
+  const slides = M.getSlides(pid);
+  const st = getState(pid);
+  const slide = slides.find((s) => s.id === st.slideId);
+  const showResults = audienceCanSeeResults(pres, slide, st);
+  return {
+    presentation: { title: pres.title, language: pres.language, reactions: pres.settings.reactions },
+    theme: M.getTheme(pres.themeId),
+    slide: publicSlide(slide),
+    slideIndex: slides.indexOf(slide),
+    slideCount: slides.length,
+    state: { votingOpen: st.votingOpen, timerEndsAt: st.timerEndsAt, presenting: st.presenting },
+    results: showResults ? M.computeResults(slide) : null,
+    correct: showResults && slide.type === 'multiple_choice' ? slide.data.correct : [],
+    serverNow: now(),
+  };
+}
+
+function withMyResponse(base, participantId) {
+  if (!base.slide || !isQuestion(base.slide.type)) return { ...base, myResponse: null };
+  const r = myResponseStmt().get(base.slide.id, participantId);
+  return { ...base, myResponse: r ? parseJson(r.value, null) : null };
+}
+
+/* ---------- Broadcasts ---------- */
+async function broadcast(pid) {
+  if (!io) return;
+  io.to(presRoom(pid)).emit('state', presenterPayload(pid));
+  const base = audiencePayloadBase(pid);
+  base.serverNow = now();
+  const sockets = await io.in(audRoom(pid)).fetchSockets();
+  for (const s of sockets) s.emit('state', withMyResponse(base, s.data.participantId));
+}
+
+function scheduleResults(pid) {
+  if (dirty.has(pid)) return;
+  dirty.set(pid, setTimeout(() => {
+    dirty.delete(pid);
+    const st = getState(pid);
+    const slide = M.getSlide(st.slideId);
+    if (!slide) return;
+    io.to(presRoom(pid)).emit('results', {
+      slideId: slide.id,
+      results: M.computeResults(slide, { includeAll: true }),
+      participants: audience.get(pid)?.size || 0,
+    });
+    const pres = M.getPresentation(pid);
+    if (audienceCanSeeResults(pres, slide, st)) {
+      io.to(audRoom(pid)).emit('results', { slideId: slide.id, results: M.computeResults(slide) });
+    }
+  }, 300));
+}
+
+function emitPresence(pid) {
+  io.to(presRoom(pid)).emit('presence', { participants: audience.get(pid)?.size || 0 });
+}
+
+function setPresenting(pid) {
+  const st = getState(pid);
+  const count = presenters.get(pid) || 0;
+  clearTimeout(presentingGrace.get(pid));
+  if (count > 0 && !st.presenting) { st.presenting = true; broadcast(pid); }
+  if (count === 0 && st.presenting) {
+    // Korte wachttijd zodat een netwerkhapering niet direct een wachtscherm bij deelnemers toont.
+    presentingGrace.set(pid, setTimeout(() => {
+      if ((presenters.get(pid) || 0) === 0) { st.presenting = false; saveState(pid); broadcast(pid); }
+    }, 8000));
+  }
+}
+
+/* ---------- Acties van presentator ---------- */
+function gotoSlide(pid, slideId) {
+  const slide = M.getSlide(slideId);
+  if (!slide || slide.presentationId !== pid) return;
+  const prev = getState(pid);
+  const next = { ...freshStateFor(slide), presenting: prev.presenting, qrVisible: false };
+  // Al gestemd en timer is eerder afgelopen? Dan niet automatisch opnieuw starten bij terugbladeren.
+  states.set(pid, next);
+  scheduleTimer(pid);
+  saveState(pid);
+  broadcast(pid);
+}
+
+function presenterAction(socket, event, payload = {}) {
+  const pid = socket.data.pid;
+  const st = getState(pid);
+  const slides = M.getSlides(pid);
+  const idx = slides.findIndex((s) => s.id === st.slideId);
+  const slide = slides[idx];
+  switch (event) {
+    case 'goto': if (typeof payload.slideId === 'string') gotoSlide(pid, payload.slideId); return;
+    case 'next': if (idx < slides.length - 1) gotoSlide(pid, slides[idx + 1].id); return;
+    case 'prev': if (idx > 0) gotoSlide(pid, slides[idx - 1].id); return;
+    case 'timer:start': {
+      const secs = slide?.data.timer > 0 ? slide.data.timer : 30;
+      st.timerEndsAt = now() + (st.timerPausedLeft ?? secs * 1000);
+      st.timerPausedLeft = null;
+      st.votingOpen = true;
+      break;
+    }
+    case 'timer:pause':
+      if (!st.timerEndsAt) return;
+      st.timerPausedLeft = Math.max(0, st.timerEndsAt - now());
+      st.timerEndsAt = null;
+      break;
+    case 'timer:stop': st.timerEndsAt = null; st.timerPausedLeft = null; break;
+    case 'timer:add': {
+      const s = Number(payload.seconds);
+      if (!Number.isFinite(s) || Math.abs(s) > 600 || !st.timerEndsAt) return;
+      st.timerEndsAt = Math.max(now() + 1000, st.timerEndsAt + s * 1000);
+      break;
+    }
+    case 'voting:set': st.votingOpen = Boolean(payload.open); if (!st.votingOpen) { st.timerEndsAt = null; st.timerPausedLeft = null; } break;
+    case 'results:set': st.resultsVisible = Boolean(payload.visible); break;
+    case 'qr:set': st.qrVisible = Boolean(payload.visible); break;
+    case 'open:display':
+      if (!['cards', 'spotlight', 'list'].includes(payload.mode)) return;
+      st.openDisplay = payload.mode;
+      break;
+    case 'open:spotlight': {
+      const id = payload.id === null ? null : Number(payload.id);
+      if (id !== null && !db.prepare('SELECT 1 FROM responses WHERE id = ? AND slide_id = ?').get(id, st.slideId)) return;
+      st.spotlightId = id;
+      if (id !== null) {
+        db.prepare("UPDATE responses SET status = 'approved' WHERE id = ?").run(id);
+        st.openDisplay = 'spotlight';
+        st.resultsVisible = true;
+      }
+      break;
+    }
+    case 'open:status': {
+      const id = Number(payload.id);
+      if (!['approved', 'hidden', 'pending'].includes(payload.status)) return;
+      db.prepare('UPDATE responses SET status = ? WHERE id = ? AND slide_id = ?').run(payload.status, id, st.slideId);
+      if (payload.status !== 'approved' && st.spotlightId === id) st.spotlightId = null;
+      break;
+    }
+    case 'open:approveAll':
+      db.prepare("UPDATE responses SET status = 'approved' WHERE slide_id = ? AND status = 'pending'").run(st.slideId);
+      break;
+    case 'results:resetSlide':
+      db.prepare('DELETE FROM responses WHERE slide_id = ?').run(st.slideId);
+      st.spotlightId = null;
+      break;
+    default: return;
+  }
+  saveState(pid);
+  broadcast(pid);
+}
+
+/* ---------- Acties van deelnemers ---------- */
+function handleAnswer(socket, payload, ack) {
+  const reply = typeof ack === 'function' ? ack : () => {};
+  const { pid, participantId } = socket.data;
+  if (!allow(socket, 'answer', 6, 10_000)) return reply({ error: 'rate_limited' });
+  const st = getState(pid);
+  if (!payload || payload.slideId !== st.slideId) return reply({ error: 'not_current' });
+  if (!st.votingOpen || !st.presenting) return reply({ error: 'closed' });
+  const slide = M.getSlide(st.slideId);
+  let value;
+  try { value = M.validateResponse(slide, payload.value); } catch { return reply({ error: 'invalid' }); }
+  const existing = db.prepare('SELECT id FROM responses WHERE slide_id = ? AND participant_id = ?').get(slide.id, participantId);
+  if (existing && !slide.data.allowChange) return reply({ error: 'already_answered' });
+  const status = slide.type === 'open' && slide.data.moderation ? 'pending' : 'approved';
+  if (existing) {
+    db.prepare('UPDATE responses SET value = ?, status = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(value), status, now(), existing.id);
+  } else {
+    db.prepare('INSERT INTO responses (slide_id, participant_id, value, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(slide.id, participantId, JSON.stringify(value), status, now(), now());
+  }
+  reply({ ok: true, myResponse: value });
+  scheduleResults(pid);
+}
+
+function handleReaction(socket, payload) {
+  const { pid } = socket.data;
+  if (!allow(socket, 'react', 4, 3000)) return;
+  if (!REACTIONS.includes(payload?.emoji)) return;
+  const pres = M.getPresentation(pid);
+  if (!pres?.settings.reactions) return;
+  io.to(presRoom(pid)).emit('reaction', { emoji: payload.emoji, id: Math.random().toString(36).slice(2) });
+}
+
+/** Eenvoudige sliding-window rate limiter per socket. */
+function allow(socket, key, max, windowMs) {
+  const bucket = (socket.data.rl ||= {});
+  const t = now();
+  const list = (bucket[key] || []).filter((x) => t - x < windowMs);
+  if (list.length >= max) { bucket[key] = list; return false; }
+  list.push(t);
+  bucket[key] = list;
+  return true;
+}
+
+/* ---------- Socket.IO setup ---------- */
+export function initRealtime(httpServer) {
+  io = new Server(httpServer, {
+    serveClient: false,
+    maxHttpBufferSize: 32 * 1024,
+    allowRequest: (req, cb) => cb(null, sameOrigin(req.headers.origin, req.headers.host)),
+  });
+
+  io.use((socket, next) => {
+    const { role, presentationId } = socket.handshake.auth || {};
+    if (typeof presentationId !== 'string' || presentationId.length > 40) return next(new Error('bad_request'));
+    const pres = M.getPresentation(presentationId);
+    if (!pres) return next(new Error('not_found'));
+    if (role === 'presenter') {
+      const user = userFromCookieHeader(socket.handshake.headers.cookie);
+      if (!M.canAccess(user, pres)) return next(new Error('unauthorized'));
+      socket.data = { role, pid: pres.id, userId: user.id, display: Boolean(socket.handshake.auth.display) };
+      return next();
+    }
+    if (role === 'audience') {
+      const token = parseCookies(socket.handshake.headers.cookie)[audienceCookie(pres.id)];
+      const p = token && db.prepare('SELECT id FROM participants WHERE token_hash = ? AND presentation_id = ?').get(sha256(token), pres.id);
+      if (!p) return next(new Error('unauthorized'));
+      socket.data = { role, pid: pres.id, participantId: p.id };
+      return next();
+    }
+    next(new Error('bad_request'));
+  });
+
+  io.on('connection', (socket) => {
+    const { role, pid } = socket.data;
+    if (role === 'presenter') {
+      socket.join(presRoom(pid));
+      if (socket.data.display) { presenters.set(pid, (presenters.get(pid) || 0) + 1); setPresenting(pid); }
+      socket.emit('state', presenterPayload(pid));
+      for (const ev of ['goto', 'next', 'prev', 'timer:start', 'timer:pause', 'timer:stop', 'timer:add', 'voting:set', 'results:set', 'qr:set',
+        'open:display', 'open:spotlight', 'open:status', 'open:approveAll', 'results:resetSlide']) {
+        socket.on(ev, (payload) => { try { presenterAction(socket, ev, payload || {}); } catch (e) { console.error(e); } });
+      }
+      socket.on('disconnect', () => {
+        if (socket.data.display) { presenters.set(pid, Math.max(0, (presenters.get(pid) || 1) - 1)); setPresenting(pid); }
+      });
+    } else {
+      socket.join(audRoom(pid));
+      const map = audience.get(pid) || new Map();
+      audience.set(pid, map);
+      map.set(socket.data.participantId, (map.get(socket.data.participantId) || 0) + 1);
+      emitPresence(pid);
+      socket.emit('state', withMyResponse(audiencePayloadBase(pid), socket.data.participantId));
+      socket.on('answer', (payload, ack) => { try { handleAnswer(socket, payload, ack); } catch (e) { console.error(e); } });
+      socket.on('react', (payload) => handleReaction(socket, payload));
+      socket.on('disconnect', () => {
+        const n = (map.get(socket.data.participantId) || 1) - 1;
+        if (n <= 0) map.delete(socket.data.participantId); else map.set(socket.data.participantId, n);
+        emitPresence(pid);
+      });
+    }
+  });
+  return io;
+}
+
+/* ---------- Hooks voor REST-routes ---------- */
+const isLoaded = (pid) => states.has(pid);
+export const live = {
+  presentationChanged(pid) { if (isLoaded(pid)) broadcast(pid); },
+  slideChanged(pid, slideId) { if (isLoaded(pid) && states.get(pid).slideId === slideId) broadcast(pid); else if (isLoaded(pid)) io?.to(presRoom(pid)).emit('state', presenterPayload(pid)); },
+  resultsReset(pid) { if (isLoaded(pid)) { states.get(pid).spotlightId = null; broadcast(pid); } },
+  themeChanged(themeId) {
+    for (const pid of states.keys()) if (M.getPresentation(pid)?.themeId === themeId) broadcast(pid);
+  },
+  close(pid) {
+    clearTimeout(timers.get(pid));
+    states.delete(pid);
+    io?.in(audRoom(pid)).disconnectSockets(true);
+    io?.in(presRoom(pid)).disconnectSockets(true);
+  },
+};

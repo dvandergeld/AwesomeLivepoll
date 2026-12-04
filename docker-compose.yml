@@ -1,0 +1,20 @@
+services:
+  livepoll:
+    image: ${IMAGE:-livepoll:local}
+    build: .
+    container_name: livepoll
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Beheerder}
+      # Zet deze twee aan wanneer de app achter een HTTPS reverse proxy draait:
+      TRUST_PROXY: ${TRUST_PROXY:-loopback}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+    volumes:
+      - livepoll-data:/data
+
+volumes:
+  livepoll-data:
