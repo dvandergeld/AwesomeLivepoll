@@ -15,7 +15,7 @@ export default function AdminLayout() {
     <div className="admin">
       <header className="topbar">
         <NavLink to="/admin" className="topbar-brand"><Logo name={settings?.appName} logo={settings?.appLogo} small /></NavLink>
-        <nav className="topbar-nav">
+        <nav className="topbar-nav" aria-label={t('nav.main')}>
           <NavLink to="/admin" end><LayoutGrid size={18} /><span>{t('nav.presentations')}</span></NavLink>
           <NavLink to="/admin/settings/themes"><Palette size={18} /><span>{t('nav.themes')}</span></NavLink>
           {user.role === 'admin' && <NavLink to="/admin/settings/users"><Users size={18} /><span>{t('nav.users')}</span></NavLink>}

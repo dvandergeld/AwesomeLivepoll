@@ -27,10 +27,13 @@ export default function OpenWall({ items = [], mode = 'cards', spotlightId, t, s
     );
   }
   const latest = items.slice(-15);
+  // Eén lettergrootte voor alle kaartjes (op basis van het langste antwoord): rustiger beeld.
+  const longest = latest.reduce((a, i) => (i.text.length > a.length ? i.text : a), '');
+  const cardSize = sizeFor(longest, latest.length > 8 ? 26 : latest.length > 4 ? 36 : 44);
   return (
     <div className={`ow-cards n${Math.min(latest.length, 15)}`}>
       {latest.map((i, k) => (
-        <div key={i.id} className="ow-card" style={{ fontSize: sizeFor(i.text, latest.length > 8 ? 26 : 34), '--k': k }}>
+        <div key={i.id} className="ow-card" style={{ fontSize: cardSize, '--k': k }}>
           {i.text}
           <Who item={i} show={showNames} />
         </div>

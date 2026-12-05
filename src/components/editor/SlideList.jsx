@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Copy, Trash2, Plus } from 'lucide-react';
 import { useT } from '../../lib/i18n.jsx';
+import { useApp } from '../../lib/app.jsx';
 import { SLIDE_META, TYPE_ORDER } from '../../lib/slideMeta.js';
 import { Stage, SlideView } from '../stage/Stage.jsx';
 import { Menu } from '../ui.jsx';
@@ -30,6 +31,7 @@ export function AddSlideMenu({ onAdd, compact }) {
 }
 
 export default function SlideList({ slides, selectedId, onSelect, onReorder, onDuplicate, onDelete, presentation, theme }) {
+  const { settings } = useApp();
   const { t } = useT();
   const [dragId, setDragId] = useState(null);
   const [overIndex, setOverIndex] = useState(null);
@@ -66,7 +68,7 @@ export default function SlideList({ slides, selectedId, onSelect, onReorder, onD
           >
             <span className="slide-num">{i + 1}</span>
             <div className="slide-thumb">
-              <Stage theme={theme}><SlideView slide={s} theme={theme} presentation={presentation} preview /></Stage>
+              <Stage theme={theme}><SlideView slide={s} theme={theme} presentation={presentation} publicUrl={settings?.publicUrl} preview /></Stage>
               <span className="slide-type-badge" style={{ '--tc': M.color }} title={t(`types.${s.type}`)}><M.icon size={12} /></span>
             </div>
             <div className="slide-actions">

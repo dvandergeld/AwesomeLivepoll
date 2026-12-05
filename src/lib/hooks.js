@@ -16,6 +16,7 @@ export function usePresenterSocket(presentationId) {
     socket.on('connect', () => { setConnected(true); setError(null); });
     socket.on('disconnect', () => setConnected(false));
     socket.on('connect_error', (e) => setError(e.message));
+    socket.on('auth:expired', () => setError('unauthorized'));
     socket.on('state', (payload) => {
       offsetRef.current = payload.serverNow - Date.now();
       setData(payload);

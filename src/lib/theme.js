@@ -25,4 +25,17 @@ export const chartColor = (theme, i) => {
   return list[i % list.length];
 };
 
+/** Leesbare tekstkleur (bijna zwart of wit) op een gegeven achtergrondkleur (#rrggbb). */
+export function readableOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Contrast met wit vs. met #111827 (L≈0.012): kies de hoogste.
+  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.062) ? '#fff' : '#111827';
+}
+
 export const formatCode = (code) => (code ? `${code.slice(0, 3)} ${code.slice(3)}` : '');
+
+/** Weergavenaam van een thema: ingebouwde thema's worden vertaald. */
+export const themeName = (theme, t) => (theme?.builtin ? t(`themeNames.${theme.id}`) : theme?.name || '');

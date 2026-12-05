@@ -1,5 +1,5 @@
 import { Check, Users } from 'lucide-react';
-import { chartColor } from '../../lib/theme.js';
+import { chartColor, readableOn } from '../../lib/theme.js';
 
 const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
 
@@ -131,7 +131,7 @@ export function ScaleChart({ slide, results, theme }) {
           <div key={s.id} className="ch-scale-row">
             <div className="ch-scale-label">
               <span>{s.label || '…'}</span>
-              {avg != null && <strong className="ch-scale-avg" style={{ background: chartColor(theme, i) }}>{avg.toFixed(1)}</strong>}
+              {avg != null && <strong className="ch-scale-avg" style={{ background: chartColor(theme, i), color: readableOn(chartColor(theme, i)) }}>{avg.toFixed(1)}</strong>}
             </div>
             <div className="ch-scale-track">
               <div className="ch-scale-line" />

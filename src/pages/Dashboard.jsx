@@ -9,12 +9,13 @@ import { Button, Modal, Field, Menu, MenuItem, EmptyState, Spinner, useConfirm, 
 import { Stage, SlideView } from '../components/stage/Stage.jsx';
 
 function Thumb({ id }) {
+  const { settings } = useApp();
   const [data, setData] = useState(null);
   useEffect(() => { api(`/presentations/${id}`).then(setData).catch(() => {}); }, [id]);
   if (!data) return <div className="thumb-skeleton" />;
   return (
     <Stage theme={data.theme}>
-      <SlideView slide={data.slides[0]} theme={data.theme} presentation={data.presentation} preview />
+      <SlideView slide={data.slides[0]} theme={data.theme} presentation={data.presentation} publicUrl={settings?.publicUrl} preview />
     </Stage>
   );
 }

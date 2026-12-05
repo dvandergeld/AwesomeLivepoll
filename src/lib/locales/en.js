@@ -1,10 +1,10 @@
 export default {
   common: {
-    back: 'Back', cancel: 'Cancel', change: 'Change', close: 'Close', confirm: 'Confirm', delete: 'Delete',
+    actions: 'Actions', back: 'Back', cancel: 'Cancel', change: 'Change', close: 'Close', confirm: 'Confirm', delete: 'Delete',
     duplicate: 'Duplicate', edit: 'Edit', email: 'Email address', more: 'More options', name: 'Name', password: 'Password',
     remove: 'Remove', save: 'Save', upload: 'Upload', uploading: 'Uploading…',
   },
-  nav: { presentations: 'Presentations', themes: 'Themes', settings: 'Settings', account: 'My account', users: 'Users', logout: 'Log out' },
+  nav: { main: 'Main navigation', presentations: 'Presentations', themes: 'Themes', settings: 'Settings', account: 'My account', users: 'Users', logout: 'Log out' },
   auth: {
     title: 'Welcome back', intro: 'Log in to manage your presentations and go live.', login: 'Log in',
     setupTitle: 'Set up AwesomeLivepoll', setupIntro: 'Create the first administrator account. You will find the setup code in the server logs (docker logs).',
@@ -35,8 +35,9 @@ export default {
     noApproved: 'No answers selected yet', noWords: 'No words yet…',
     placeholderQuestion: 'Type your question…', placeholderTitle: 'Type a title…',
   },
+  themeNames: { helder: 'Bright', nacht: 'Night', zonsondergang: 'Sunset', oceaan: 'Ocean', bos: 'Forest', pastel: 'Pastel', mono: 'Mono' },
   sessions: {
-    results: 'Results', viewResults: 'Results & sessions', sessions: 'Sessions', current: 'Current session', previous: 'Previous sessions',
+    answersLabel: 'Answers', results: 'Results', viewResults: 'Results & sessions', sessions: 'Sessions', current: 'Current session', previous: 'Previous sessions',
     numbered: 'Session {n}', live: 'Live', subtitle: { one: '{n} session with results', other: '{n} sessions with results' },
     count: { one: '{n} session', other: '{n} sessions' },
     startNew: 'Start new session', newTitle: 'Start a new session?',
@@ -73,7 +74,7 @@ export default {
     welcome: 'Welcome screen', welcome_desc: 'With QR code and join code',
   },
   editor: {
-    showPresenter: 'Show presenter on welcome screen', showPresenterHint: 'With name, job title and photo (set under My account).', presenter: 'Presenter', presenterOwner: 'Owner of the presentation', presenterNoPhoto: 'This presenter has no photo yet; initials will be shown.', askName: 'Ask participant name', askNameHint: 'Participants can add their name to their answer.', askNameOff: 'Don\'t ask', askNameOptional: 'Optional', askNameRequired: 'Required', showNames: 'Show names on screen', showNamesHint: 'Off = names are only visible to you while moderating.',
+    slidesLabel: 'Slides', inspectorLabel: 'Slide settings', showPresenter: 'Show presenter on welcome screen', showPresenterHint: 'With name, job title and photo (set under My account).', presenter: 'Presenter', presenterOwner: 'Owner of the presentation', presenterNoPhoto: 'This presenter has no photo yet; initials will be shown.', askName: 'Ask participant name', askNameHint: 'Participants can add their name to their answer.', askNameOff: 'Don\'t ask', askNameOptional: 'Optional', askNameRequired: 'Required', showNames: 'Show names on screen', showNamesHint: 'Off = names are only visible to you while moderating.',
     participantCount: 'Show number of participants', participantCountHint: 'Live counter on the welcome screen and in the bottom bar.',
     present: 'Present', theme: 'Theme', settings: 'Settings', share: 'Invite participants', code: 'Code',
     openControl: 'Open presenter console', export: 'Export results (CSV)', reset: 'Clear current session',
@@ -136,7 +137,7 @@ export default {
     sc_fullscreen: 'Full screen', sc_help: 'This help',
   },
   settings: {
-    jobTitle: 'Job title or description', jobTitleHint: 'Shown below your name on the welcome screen.', jobTitlePlaceholder: 'E.g. Head of Innovation', photo: 'Profile photo', photoHint: 'Shown on the welcome screen when enabled per presentation. Square works best.', photoUpload: 'Upload photo', appLogo: 'App logo', appLogoHint: 'Replaces the default logo in the admin area, on the login and join screens and as browser icon.', publicUrlEnv: 'Set via the PUBLIC_URL environment variable and therefore locked here.', about: 'About this installation', version: 'Version', commit: 'Commit', localBuild: 'local build', buildDate: 'Built on',
+    roleFor: 'Role of {name}', jobTitle: 'Job title or description', jobTitleHint: 'Shown below your name on the welcome screen.', jobTitlePlaceholder: 'E.g. Head of Innovation', photo: 'Profile photo', photoHint: 'Shown on the welcome screen when enabled per presentation. Square works best.', photoUpload: 'Upload photo', appLogo: 'App logo', appLogoHint: 'Replaces the default logo in the admin area, on the login and join screens and as browser icon.', publicUrlEnv: 'Set via the PUBLIC_URL environment variable and therefore locked here.', about: 'About this installation', version: 'Version', commit: 'Commit', localBuild: 'local build', buildDate: 'Built on',
     saved: 'Saved', profile: 'Profile', interfaceLanguage: 'Admin interface language', changePassword: 'Change password',
     currentPassword: 'Current password', newPassword: 'New password', confirmPassword: 'Repeat new password',
     pwMismatch: 'The passwords do not match.', pwChanged: 'Password changed',

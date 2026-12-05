@@ -255,7 +255,7 @@ export default function Audience() {
     content = (
       <div className="aud-center">
         <div className="aud-dots"><span /><span /><span /></div>
-        <h2>{t('audience.waitingTitle')}</h2>
+        <h1>{t('audience.waitingTitle')}</h1>
         <p>{t('audience.waitingText')}</p>
       </div>
     );
@@ -263,7 +263,7 @@ export default function Audience() {
     content = (
       <div className="aud-center">
         <div className="aud-eye"><Eye size={34} /></div>
-        {slide?.data?.title && <h2>{slide.data.title}</h2>}
+        {slide?.data?.title && <h1>{slide.data.title}</h1>}
         <p>{t('audience.lookAtScreen')}</p>
         {slide?.type === 'welcome' && data.presentation.presenter && <PresenterCard presenter={data.presentation.presenter} compact />}
       </div>
@@ -272,7 +272,7 @@ export default function Audience() {
     content = (
       <div className="aud-done">
         <div className={`aud-done-badge ${justSent ? 'pop' : ''}`}><Check size={40} strokeWidth={3} /></div>
-        <h2>{t('audience.thanks')}</h2>
+        <h1>{t('audience.thanks')}</h1>
         <p>{results ? t('audience.resultsBelow') : t('audience.answerReceived')}</p>
         {slide.data.allowChange && state.votingOpen && (
           <button className="aud-link" type="button" onClick={() => { setDraft(myResponse); setEditing(true); setJustSent(false); }}>
@@ -286,7 +286,7 @@ export default function Audience() {
     content = (
       <div className="aud-center">
         <div className="aud-eye"><Lock size={30} /></div>
-        <h2>{slide.data.title}</h2>
+        <h1>{slide.data.title}</h1>
         <p>{t('audience.closed')}</p>
         {results && <PhoneResults slide={slide} results={results} correct={data.correct} theme={theme} />}
       </div>

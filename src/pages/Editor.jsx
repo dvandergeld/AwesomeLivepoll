@@ -7,7 +7,7 @@ import {
 import { api } from '../lib/api.js';
 import { useT, LANGUAGES } from '../lib/i18n.jsx';
 import { useApp } from '../lib/app.jsx';
-import { formatCode } from '../lib/theme.js';
+import { formatCode, themeName } from '../lib/theme.js';
 import { sampleResults } from '../lib/sample.js';
 import { defaultSlideData, isQuestion } from '../../shared/slides.js';
 import { Button, Modal, Toggle, Field, Menu, MenuItem, Spinner, useConfirm, useToast } from '../components/ui.jsx';
@@ -17,13 +17,14 @@ import SlideList, { AddSlideMenu } from '../components/editor/SlideList.jsx';
 import Inspector from '../components/editor/Inspector.jsx';
 
 function ThemeSwatch({ theme, active, onClick }) {
+  const { t } = useT();
   return (
     <button type="button" className={`theme-swatch ${active ? 'active' : ''}`} onClick={onClick} aria-pressed={active}>
       <span className="theme-swatch-art" style={{ background: `linear-gradient(135deg, ${theme.bg}, ${theme.bg2 || theme.bg})`, color: theme.text }}>
         <span className="tsa-title">Aa</span>
         <span className="tsa-bars">{theme.chart.slice(0, 4).map((c, i) => <i key={i} style={{ background: c, height: `${[70, 100, 45, 80][i]}%` }} />)}</span>
       </span>
-      <span className="theme-swatch-name">{theme.name}{active && <Check size={14} />}</span>
+      <span className="theme-swatch-name">{themeName(theme, t)}{active && <Check size={14} />}</span>
     </button>
   );
 }
@@ -203,8 +204,8 @@ export default function Editor() {
         </div>
       </header>
 
-      <div className="editor-body">
-        <aside className="editor-slides">
+      <main className="editor-body">
+        <aside className="editor-slides" aria-label={t('editor.slidesLabel')}>
           <AddSlideMenu onAdd={addSlide} />
           <SlideList slides={slides} selectedId={selectedId} onSelect={setSelectedId} onReorder={reorder}
             onDuplicate={duplicateSlide} onDelete={deleteSlide} presentation={pres} theme={theme} />
@@ -231,11 +232,11 @@ export default function Editor() {
           <p className="canvas-hint muted small">{t('editor.canvasHint')}</p>
         </section>
 
-        <aside className="editor-inspector">
+        <aside className="editor-inspector" aria-label={t('editor.inspectorLabel')}>
           {selected && <Inspector key={selected.id} slide={selected} theme={theme}
             onChange={(data) => updateSlide(selected.id, { data })} onChangeType={changeType} />}
         </aside>
-      </div>
+      </main>
 
       <Modal open={modal === 'theme'} onClose={() => setModal(null)} title={t('editor.chooseTheme')} width={760}>
         <div className="theme-grid">

@@ -92,7 +92,7 @@ export default function Present() {
   const showBar = !idle || panel || help;
 
   return (
-    <div className={`present ${showBar ? '' : 'idle'}`}>
+    <main className={`present ${showBar ? '' : 'idle'}`}>
       <Stage theme={data.theme} className="present-stage">
         <SlideView slide={slide} theme={data.theme} results={results} state={state} presentation={data.presentation}
           publicUrl={settings?.publicUrl} offset={offset.current} slideIndex={index} slideCount={slides.length} participants={data.joined ?? 0} />
@@ -149,6 +149,6 @@ export default function Present() {
           {SHORTCUTS.map(([k, label]) => <div key={label}><dt><kbd>{k}</kbd></dt><dd>{t(`present.sc_${label}`)}</dd></div>)}
         </dl>
       </Modal>
-    </div>
+    </main>
   );
 }

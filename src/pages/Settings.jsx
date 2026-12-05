@@ -7,6 +7,7 @@ import { useApp } from '../lib/app.jsx';
 import { FONTS } from '../../shared/themes.js';
 import { rid, defaultSlideData } from '../../shared/slides.js';
 import { sampleResults } from '../lib/sample.js';
+import { themeName } from '../lib/theme.js';
 import { Button, Field, Modal, Spinner, useConfirm, useToast, Segmented } from '../components/ui.jsx';
 import { Stage, SlideView } from '../components/stage/Stage.jsx';
 
@@ -95,7 +96,7 @@ function General() {
       </Field>
       <Field label={t('settings.defaultTheme')}>
         <select className="input" value={form.defaultThemeId} onChange={(e) => setForm({ ...form, defaultThemeId: e.target.value })}>
-          {themes.map((th) => <option key={th.id} value={th.id}>{th.name}</option>)}
+          {themes.map((th) => <option key={th.id} value={th.id}>{themeName(th, t)}</option>)}
         </select>
       </Field>
       <Field label={t('settings.publicUrl')} hint={form.publicUrlFromEnv ? t('settings.publicUrlEnv') : t('settings.publicUrlHint')}>
@@ -265,7 +266,7 @@ function Themes() {
   useEffect(() => { load(); }, []);
   if (!themes) return <Spinner />;
 
-  const copyOf = (th) => ({ ...th, id: undefined, builtin: false, name: `${th.name} ${t('settings.copySuffix')}`, bgImage: th.bgImage || null, logo: th.logo || null });
+  const copyOf = (th) => ({ ...th, id: undefined, builtin: false, name: `${themeName(th, t)} ${t('settings.copySuffix')}`, bgImage: th.bgImage || null, logo: th.logo || null });
   async function remove(th) {
     if (!(await confirm({ title: t('settings.deleteTheme'), message: t('settings.deleteThemeText', { name: th.name }), danger: true, confirmLabel: t('common.delete') }))) return;
     await api(`/themes/${th.id}`, { method: 'DELETE' });
@@ -287,7 +288,7 @@ function Themes() {
               <span className="tsa-bars">{th.chart.slice(0, 5).map((c, i) => <i key={i} style={{ background: c, height: `${[60, 100, 40, 80, 55][i]}%` }} />)}</span>
             </div>
             <div className="theme-row-info">
-              <strong>{th.name}</strong>
+              <strong>{themeName(th, t)}</strong>
               <span className="muted small">{th.builtin ? t('settings.builtin') : t('settings.custom')} · {FONTS[th.font]?.label}</span>
             </div>
             <div className="theme-row-actions">
@@ -340,7 +341,7 @@ function UsersAdmin() {
         <Button variant="primary" icon={Plus} onClick={() => setForm({ name: '', email: '', role: 'presenter', password: '' })}>{t('settings.addUser')}</Button>
       </div>
       <table className="table">
-        <thead><tr><th>{t('common.name')}</th><th>{t('common.email')}</th><th>{t('settings.role')}</th><th /></tr></thead>
+        <thead><tr><th>{t('common.name')}</th><th>{t('common.email')}</th><th>{t('settings.role')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
         <tbody>
           {users.map((u) => (
             <tr key={u.id}>
@@ -352,7 +353,7 @@ function UsersAdmin() {
               </td>
               <td className="muted">{u.email}</td>
               <td>
-                <select className="input input-sm" value={u.role} disabled={u.id === user.id} onChange={(e) => setRole(u, e.target.value)}>
+                <select className="input input-sm" aria-label={t('settings.roleFor', { name: u.name })} value={u.role} disabled={u.id === user.id} onChange={(e) => setRole(u, e.target.value)}>
                   <option value="presenter">{t('settings.rolePresenter')}</option>
                   <option value="admin">{t('settings.roleAdmin')}</option>
                 </select>
@@ -405,7 +406,7 @@ export default function Settings() {
     <div className="page settings">
       <div className="page-head"><h1>{t('nav.settings')}</h1></div>
       <div className="settings-layout">
-        <nav className="side-tabs">
+        <nav className="side-tabs" aria-label={t('nav.settings')}>
           {tabs.map((x) => (
             <NavLink key={x.id} to={x.id === 'account' ? '/admin/settings' : `/admin/settings/${x.id}`} end className={active === x.id ? 'active' : ''}>
               <x.icon size={18} />{x.label}

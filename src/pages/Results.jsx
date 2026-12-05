@@ -58,7 +58,7 @@ function OpenAnswers({ results, t, lang }) {
           </button>
         ))}
       </div>
-      <ul>
+      <ul tabIndex={0} aria-label={t('sessions.answersLabel')}>
         {shown.map((i) => (
           <li key={i.id}>
             <p>{i.text}</p>
@@ -90,11 +90,13 @@ function ResultCard({ slide, index, results, theme, presentation, t, lang }) {
       {slide.type === 'open' ? <OpenAnswers results={results} t={t} lang={lang} /> : total === 0 ? (
         <p className="muted small">{t('sessions.noAnswers')}</p>
       ) : (
-        <div className="result-stage">
-          <Stage theme={theme} rounded>
-            <SlideView slide={slide} theme={theme} results={results} presentation={presentation}
-              state={{ resultsVisible: true, votingOpen: false }} />
-          </Stage>
+        <div className="result-stage" role="img" aria-label={`${slide.data.title || t('stage.placeholderQuestion')}: ${total} ${t('stage.responses', { n: total })}`}>
+          <div aria-hidden="true" className="result-stage-inner">
+            <Stage theme={theme} rounded>
+              <SlideView slide={slide} theme={theme} results={results} presentation={presentation}
+                state={{ resultsVisible: true, votingOpen: false }} />
+            </Stage>
+          </div>
         </div>
       )}
     </article>
@@ -192,7 +194,7 @@ export default function Results() {
           <Button variant="soft" size="sm" icon={History} onClick={startNew} disabled={!sessions.current.responses} className="session-new">
             {t('sessions.startNew')}
           </Button>
-          <h4>{t('sessions.previous')}</h4>
+          <h2 className="session-list-head">{t('sessions.previous')}</h2>
           {sessions.past.length === 0 && <p className="muted small session-empty">{t('sessions.noPrevious')}</p>}
           {sessions.past.map((p) => (
             <SessionItem key={p.id} s={p} active={selected === p.id} onSelect={() => setSelected(p.id)} t={t} lang={lang}
@@ -210,7 +212,7 @@ export default function Results() {
           {!detail ? <Spinner /> : (
             <>
               <div className="results-head">
-                <h2>{sessionTitle(s, t)}{s.current && s.responses > 0 && <span className="live-pill">{t('sessions.live')}</span>}</h2>
+                <h2 id="session-title">{sessionTitle(s, t)}{s.current && s.responses > 0 && <span className="live-pill">{t('sessions.live')}</span>}</h2>
               </div>
               <div className="stat-tiles">
                 <div className="stat-tile"><Users size={18} /><strong>{s.participants}</strong><span>{t('sessions.participants')}</span></div>

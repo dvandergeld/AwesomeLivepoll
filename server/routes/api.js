@@ -384,6 +384,17 @@ api.get('/presentations/:id/export.csv', requireAuth, (req, res) => {
 });
 
 /* ---------- Deelnemers ---------- */
+// Bovengrens voor het aanmaken van nieuwe deelnemers per IP-adres. Ruim genoeg voor een grote zaal
+// achter één wifi-IP, maar voorkomt dat een script ongelimiteerd deelnemers aanmaakt.
+const newParticipants = new Map();
+const NEW_PARTICIPANT_LIMIT = 2000;
+function allowNewParticipant(ip) {
+  const t = now();
+  const e = newParticipants.get(ip);
+  if (!e || t > e.reset) { newParticipants.set(ip, { n: 1, reset: t + 10 * 60_000 }); return true; }
+  return ++e.n <= NEW_PARTICIPANT_LIMIT;
+}
+setInterval(() => { const t = now(); for (const [ip, e] of newParticipants) if (t > e.reset) newParticipants.delete(ip); }, 60_000).unref();
 
 api.post('/join', joinLimiter, h(async (req, res) => {
   const { code } = z.object({ code: z.string().max(20) }).parse(req.body);
@@ -395,6 +406,7 @@ api.post('/join', joinLimiter, h(async (req, res) => {
   const known = existing && db.prepare('SELECT id FROM participants WHERE token_hash = ? AND presentation_id = ?').get(sha256(existing), row.id);
   if (known) S.touchParticipant(row.id, known.id);
   else {
+    if (!allowNewParticipant(req.ip)) return res.status(429).json({ error: 'rate_limited' });
     const token = randomToken();
     const sessionNo = db.prepare('SELECT session_no FROM presentations WHERE id = ?').get(row.id).session_no;
     db.prepare('INSERT INTO participants (presentation_id, token_hash, created_at, session_no, joined_at) VALUES (?, ?, ?, ?, ?)').run(row.id, sha256(token), now(), sessionNo, now());

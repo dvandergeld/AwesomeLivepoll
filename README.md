@@ -1,101 +1,158 @@
 # AwesomeLivepoll
 
-Live polling voor events. De presentator maakt vragen in een webbeheeromgeving, toont ze in een presentatiemodus op de laptop of beamer, en het publiek antwoordt met de smartphone via QR-code, link of een 6-cijferige code.
+**English** · [Nederlands](README.nl.md)
 
-Eén app (Node.js + React, één container) met SQLite-opslag in een Docker-volume.
+Live polling for events. Presenters build questions in a web dashboard and show them full screen on a laptop or projector. The audience answers on their phones by scanning a QR code, opening a link or entering a 6-digit code.
 
-## Functies
+It is a single app (Node.js + React, one container) with SQLite storage in a Docker volume.
 
-**Slide-types**
-- **Welkomstscherm** met QR-code, URL en deelnamecode, en optioneel de presentator (foto, naam en functie)
-- **Meerkeuze**: grafiek als balken, kolommen, donut of taart. Optioneel meerdere antwoorden en een juist antwoord dat wordt onthuld bij het sluiten van de stemming
-- **Word cloud**: 1 tot 5 woorden per deelnemer, varianten met hoofdletters worden samengevoegd
-- **Open vraag** met moderatie: de presentator kiest welke antwoorden op het scherm komen en hoe (kaartjes, uitgelicht of lijst). Deelnemers kunnen optioneel of verplicht hun naam invullen; namen zijn per slide en live vanuit de regie te verbergen
-- **Schaal**: stellingen beoordelen, met gemiddelde en verdeling
-- **Tussenscherm**: titel/tekst, citaat of groot getal
+![Presentation screen with live results and a participant's phone](docs/screenshots/hero.png)
 
-Per slide: afbeelding (links, rechts, boven of als achtergrond), timer (automatisch of handmatig starten), resultaten *live*, *na de timer* of *handmatig*, antwoord wijzigen toestaan, resultaten op telefoons, en notities voor de presentator.
+## Features
 
-**Sessies en resultaten**: geef je een presentatie vaker, dan start je een nieuwe sessie (het presentatiescherm stelt dat zelf voor als de vorige sessie meer dan 2 uur oud is). De resultaten van eerdere sessies blijven bewaard en zijn te bekijken op de pagina *Results*, met grafieken, alle open antwoorden en per sessie het aantal deelnemers, antwoorden, datum en duur. Exporteer één sessie of alle sessies samen als CSV (met een kolom per sessie en geanonimiseerde deelnemers P1, P2, …). Sessies kun je een naam geven of verwijderen.
+**Slide types**
+- **Welcome screen** with QR code, URL and join code, a live participant counter, and optionally the presenter (photo, name and job title)
+- **Multiple choice** shown as bars, columns, donut or pie. Allows multiple answers and a correct answer that is revealed when voting closes
+- **Word cloud** with 1–5 words per participant. Variants that differ only in capitalisation are merged
+- **Open question** with moderation: the presenter decides which answers go on screen and how (cards, spotlight or list). Participants can add their name (optional or required), and names can be hidden per slide or live from the console
+- **Scale**: participants rate statements; the screen shows the average and the distribution
+- **Content slide**: title/text, quote or big number
 
-**Aantal deelnemers**: live teller op het welkomstscherm, in de onderbalk van elke slide en in het regiescherm (deelnemers in deze sessie en nu online). Per presentatie uit te zetten.
+Every slide has:
+- an image (left, right, top or as background);
+- a timer (starts automatically or manually);
+- results shown *live*, *after the timer* or *manually*;
+- options to allow changing answers and to show results on phones;
+- presenter notes.
 
-**Presentatiemodus** (`/present/:id`): volledig scherm, werkbalk die zichzelf verbergt, sneltoetsen (→ ← Home End R L T Q M B F ?), QR-overlay, zwart scherm en zwevende emoji-reacties van het publiek.
-**Regiescherm** (`/present/:id/control`): voor een tweede scherm of tablet, met live preview, volgende slide, notities, timer- en stembediening en moderatie die het publiek niet ziet.
+<p align="center"><img src="docs/screenshots/phones.png" alt="Joining, voting and answering an open question on a phone" width="100%"></p>
 
-**Beheer**: presentaties (dupliceren, CSV-export, resultaten wissen, nieuwe code), eigen thema's (kleuren, verloop, grafiekkleuren, lettertype, achtergrondafbeelding, logo) met live preview, interface in het Engels (standaard) of Nederlands per gebruiker, taal per presentatie voor het publiek, gebruikersbeheer met de rollen *beheerder* en *presentator*, profielfoto en functie per presentator, eigen appnaam en logo, en de versie van de app onder *Settings → General*.
+**Presentation mode** (`/present/:id`):
+- full screen, with a toolbar that hides itself;
+- keyboard shortcuts (→ ← Home End R L T Q M B F ?);
+- QR overlay, black screen and floating emoji reactions from the audience;
+- a live participant count.
 
-## Snel starten
+**Presenter console** (`/present/:id/control`), for a second screen or tablet:
+- live preview and the next slide;
+- presenter notes;
+- timer and voting controls;
+- moderation that the audience never sees.
+
+| Presentation screen | Presenter console |
+|---|---|
+| ![Word cloud](docs/screenshots/present-wordcloud.png) | ![Presenter console with moderation](docs/screenshots/presenter-console.png) |
+| ![Open answers](docs/screenshots/present-open.png) | ![Scale results](docs/screenshots/present-scale.png) |
+
+**Sessions and results**
+- If you give a presentation more than once, start a new session. The presentation screen suggests this itself when the previous session is more than 2 hours old.
+- Results of earlier sessions are kept. The *Results* page shows per session:
+  - charts for every question;
+  - all open answers;
+  - the number of participants and responses, the date and the duration.
+- Export one session or all sessions as CSV, with a session column and anonymised participants (P1, P2, …).
+- Sessions can be renamed or deleted.
+
+**Administration**
+- **Presentations:** duplicate, export to CSV, clear results, generate a new join code.
+- **Themes:** your own themes (colours, gradient, chart colours, font, background image, logo) with a live preview.
+- **Language:** the interface is in English (default) or Dutch, chosen per user. Each presentation has its own language for the audience.
+- **Users:** user management with *admin* and *presenter* roles, plus a profile photo and job title per presenter.
+- **Branding:** a custom app name and logo.
+- **Version:** the deployed version is shown under *Settings → General*.
+
+| Dashboard | Editor |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Editor](docs/screenshots/editor.png) |
+| **Results per session** | **Themes** |
+| ![Results](docs/screenshots/results.png) | ![Themes](docs/screenshots/themes.png) |
+
+## Quick start
 
 ```bash
 docker run -d --name awesomelivepoll -p 3000:3000 -v livepoll-data:/data \
   -e PUBLIC_URL=https://poll.example.com \
-  -e ADMIN_EMAIL=jij@example.com -e ADMIN_PASSWORD='een-lang-wachtwoord' \
-  jouw-dockerhub-naam/awesomelivepoll:latest
+  -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD='a-long-password' \
+  your-dockerhub-name/awesomelivepoll:latest
 ```
 
-Open daarna http://localhost:3000/login. Zonder `ADMIN_EMAIL`/`ADMIN_PASSWORD` toont de app bij de eerste start een **setup-code** in de logs (`docker logs awesomelivepoll`). Daarmee maak je via `/setup` het eerste beheerdersaccount aan.
+Then open http://localhost:3000/login. Without `ADMIN_EMAIL`/`ADMIN_PASSWORD`, the app prints a one-time **setup code** in the logs on first start (`docker logs awesomelivepoll`). Use it at `/setup` to create the first admin account.
 
-Of met Docker Compose: kopieer `.env.example` naar `.env`, pas het aan en start met `docker compose up -d --build`. Is poort 3000 al bezet, zet dan bijvoorbeeld `HOST_PORT=3010` in `.env`.
+With Docker Compose, copy `.env.example` to `.env`, adjust it and run `docker compose up -d --build`. If port 3000 is already taken, set for example `HOST_PORT=3010` in `.env`.
 
-### Omgevingsvariabelen
+### Environment variables
 
-| Variabele | Standaard | Uitleg |
+| Variable | Default | Description |
 |---|---|---|
-| `PUBLIC_URL` | – | Publiek adres, bv. `https://poll.example.com`. Wordt getoond in de QR-code, op het welkomstscherm en in de deelnamebalk (in plaats van een IP-adres) en is dan niet meer aan te passen in de instellingen |
-| `DEFAULT_LANGUAGE` | `en` | Standaardtaal (`en` of `nl`) voor nieuwe gebruikers en presentaties; aan te passen in de instellingen |
-| `HOST_PORT` | `3000` | Alleen Docker Compose: poort op de host |
-| `PORT` | `3000` | Poort in de container |
-| `DATA_DIR` | `/data` | Database en uploads (mount dit als volume) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Eerste beheerder; wordt alleen gebruikt als er nog geen gebruikers zijn |
-| `TRUST_PROXY` | `loopback` | Zet op `1` achter één reverse proxy (Traefik, Nginx, Caddy), zodat rate limiting de echte IP-adressen ziet |
-| `COOKIE_SECURE` | `auto` | `true` achter HTTPS (dan wordt ook HSTS gestuurd), `auto` = op basis van het verzoek |
-| `SESSION_DAYS` | `14` | Geldigheid van een inlogsessie |
-| `MAX_UPLOAD_MB` | `8` | Maximale grootte van een afbeelding |
+| `PUBLIC_URL` | – | Public address, e.g. `https://poll.example.com`. Shown in the QR code, on the welcome screen and in the join bar (instead of an IP address). When set, it is locked in the settings |
+| `DEFAULT_LANGUAGE` | `en` | Default language (`en` or `nl`) for new users and presentations. Can be changed in the settings |
+| `HOST_PORT` | `3000` | Docker Compose only: port on the host |
+| `PORT` | `3000` | Port inside the container |
+| `DATA_DIR` | `/data` | Database and uploads (mount this as a volume) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | First admin. Only used when there are no users yet |
+| `TRUST_PROXY` | `loopback` | Set to `1` behind a single reverse proxy (Traefik, Nginx, Caddy) so rate limiting sees real client IPs |
+| `COOKIE_SECURE` | `auto` | `true` behind HTTPS (also enables HSTS). `auto` decides per request |
+| `SESSION_DAYS` | `14` | How long a login session stays valid |
+| `MAX_UPLOAD_MB` | `8` | Maximum image size |
 
-Zonder `PUBLIC_URL` kun je de publieke URL ook bij *Settings → General* instellen. Is beide niet gezet, dan gebruikt de app het adres waarmee de presentator de app opent.
+Without `PUBLIC_URL`, you can also set the public URL under *Settings → General*. If neither is set, the app uses the address the presenter opened it on.
 
-> Gebruik in productie HTTPS via een reverse proxy, met WebSocket-ondersteuning ingeschakeld (de app gebruikt Socket.IO op `/socket.io`).
+> In production, use HTTPS through a reverse proxy with WebSocket support enabled (the app uses Socket.IO on `/socket.io`). Set `TRUST_PROXY=1` and `COOKIE_SECURE=true`.
 
 ## Docker Hub via GitHub Actions
 
-De workflow `.github/workflows/docker.yml` draait de tests, bouwt een multi-arch image (amd64 + arm64) en pusht naar Docker Hub:
+The workflow `.github/workflows/docker.yml` runs the tests, the security test and `npm audit`, builds a multi-arch image (amd64 + arm64) and pushes it to Docker Hub:
 
-- bij een push naar `main` → tag `latest` en `sha-xxxxxxx`
-- bij een git-tag `v1.2.3` → tags `1.2.3` en `1.2`; dat versienummer staat dan ook in de app onder *Settings → General* (anders de versie uit `package.json` plus de commit)
-- bij pull requests wordt alleen gebouwd, er wordt niets gepusht
+- a push to `main` produces the tags `latest` and `sha-xxxxxxx`;
+- a git tag `v1.2.3` produces the tags `1.2.3` and `1.2`. That version number is also shown in the app under *Settings → General*; otherwise the app shows the version from `package.json` plus the commit;
+- pull requests are only built, nothing is pushed.
 
-Stel in de GitHub-repository bij *Settings → Secrets and variables → Actions* het volgende in:
-- secret `DOCKERHUB_USERNAME`
-- secret `DOCKERHUB_TOKEN` (een access token van Docker Hub, met *Read & Write*)
-- optioneel de variabele `DOCKERHUB_REPO`, bijvoorbeeld `gebruikersnaam/awesomelivepoll` (standaard `<DOCKERHUB_USERNAME>/awesomelivepoll`)
+In the GitHub repository, under *Settings → Secrets and variables → Actions*, add:
+- the secret `DOCKERHUB_USERNAME`;
+- the secret `DOCKERHUB_TOKEN`, a Docker Hub access token with *Read & Write*;
+- optionally the variable `DOCKERHUB_REPO`, e.g. `username/awesomelivepoll`. The default is `<DOCKERHUB_USERNAME>/awesomelivepoll`.
 
-## Beveiliging
+## Security
 
-- Wachtwoorden met bcrypt (cost 12). Inloggen in constante tijd, zodat niet te achterhalen is welke accounts bestaan
-- Sessies via een willekeurige token in een `HttpOnly`, `SameSite=Lax` cookie (`Secure` onder HTTPS). In de database staat alleen een SHA-256-hash van de token. Na een wachtwoordwijziging worden alle sessies beëindigd
-- CSRF-bescherming: elke muterende API-call vereist een custom header, en de `Origin` wordt gecontroleerd. Ook Socket.IO-verbindingen moeten van dezelfde origin komen
-- Rate limiting op inloggen, de setup en codes invoeren (alleen mislukte pogingen tellen mee, omdat veel deelnemers één wifi-IP delen), plus limieten per socket voor antwoorden en reacties
-- Strikte Content-Security-Policy, `frame-ancestors 'none'`, `nosniff` en andere Helmet-headers
-- Alle invoer wordt aan de serverkant gevalideerd met zod. Afbeeldingen mogen alleen naar eigen uploads verwijzen
-- Bij uploads wordt het bestandstype bepaald aan de hand van de inhoud (PNG/JPG/GIF/WebP, geen SVG). Ze krijgen een willekeurige bestandsnaam en worden geserveerd met een eigen sandbox-CSP
-- Deelnemers zijn anoniem: per presentatie krijgen ze een willekeurig token-cookie en er worden geen persoonsgegevens opgeslagen. De server bewaakt één antwoord per deelnemer per vraag
-- CSV-export is beschermd tegen formule-injectie, en de container draait als non-root gebruiker
+- **Passwords** are hashed with bcrypt (cost 12). Login takes the same time for unknown accounts, so it does not reveal which accounts exist.
+- **Login sessions**
+  - The token sits in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` under HTTPS).
+  - The database only stores a SHA-256 hash of the token.
+  - Changing or resetting a password ends all sessions. Open presenter connections are dropped as soon as the session or access is revoked.
+- **CSRF protection**
+  - Every state-changing API call requires a custom header, and the `Origin` is checked.
+  - Socket.IO connections must come from the same origin, which prevents cross-site WebSocket hijacking.
+- **Authorisation** is enforced on the server for every endpoint and realtime event. Presenters only see their own presentations, and admin features are admin-only.
+- **Rate limiting** applies to:
+  - logging in, setup and entering join codes. Only failed attempts count, because many participants often share one Wi-Fi IP;
+  - the number of new participants per IP;
+  - answers and reactions per participant, including across multiple connections.
+- **Headers:** a strict Content-Security-Policy (no inline scripts), `frame-ancestors 'none'`, `nosniff`, a `Referrer-Policy` and a `Permissions-Policy`.
+- **Input validation:** all input is validated on the server with zod. Images can only point to the app's own uploads.
+- **Uploads**
+  - The file type is detected from the content (PNG/JPG/GIF/WebP; SVG is refused).
+  - Files get a random name and are served with a sandbox CSP.
+  - Unknown paths return 404.
+- **Privacy:** participants are anonymous. They get a random per-presentation token cookie, and no personal data is stored unless a question asks for a name. The server enforces one answer per participant per question.
+- **Other:** the CSV export is protected against formula injection, and the container runs as a non-root user.
 
-## Ontwikkelen
+The security test (`npm run test:security`) covers 46 scenarios: authentication, CSRF, IDOR between presenters, uploads, path traversal, XSS, realtime authorisation and brute-force limits. `npm audit` reports no known vulnerabilities.
+
+## Development
 
 ```bash
 npm install
-ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=ontwikkelen123 npm run dev
-# app: http://localhost:5173 (Vite, proxy naar de API op :3000)
-npm test        # unittests
-npm run build   # productiebuild naar dist/
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=development123 npm run dev
+# app: http://localhost:5173 (Vite, proxies the API on :3000)
+npm test                # unit tests
+npm run build           # production build to dist/
+npm run test:security   # security test against a temporary server (after the build)
 ```
 
-Structuur:
+Structure:
 ```
-server/        Express API, Socket.IO (realtime.js), SQLite (db.js), validatie (model.js)
-shared/        Thema's en slide-definities, gedeeld door server en client
-src/pages/     Join, deelnemer, login, dashboard, editor, instellingen, presenteren, regie
-src/components/stage/  Het 1600×900 presentatiecanvas, grafieken, word cloud
+server/        Express API, Socket.IO (realtime.js), SQLite (db.js), validation (model.js), sessions (sessions.js)
+shared/        Themes and slide definitions, shared by server and client
+src/pages/     Join, participant, login, dashboard, editor, results, settings, present, console
+src/components/stage/  The 1600×900 presentation canvas, charts, word cloud
 ```

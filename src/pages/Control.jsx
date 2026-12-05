@@ -49,7 +49,7 @@ export default function Control() {
         </div>
       </header>
 
-      <div className="control-grid">
+      <main className="control-grid">
         <section className="control-main">
           <div className="control-live">
             <span className="live-dot">LIVE</span>
@@ -68,16 +68,16 @@ export default function Control() {
         <aside className="control-side">
           {slide?.type === 'open' && (
             <div className="control-card grow">
-              <h3>{t('present.moderate')}</h3>
+              <h2>{t('present.moderate')}</h2>
               <Moderation slide={slide} results={results} state={state} emit={emit} />
             </div>
           )}
           <div className="control-card">
-            <h3><StickyNote size={16} /> {t('editor.notes')}</h3>
+            <h2><StickyNote size={16} /> {t('editor.notes')}</h2>
             <p className={slide?.data.notes ? 'notes' : 'muted small'}>{slide?.data.notes || t('present.noNotes')}</p>
           </div>
           <div className="control-card">
-            <h3>{t('present.upNext')}</h3>
+            <h2>{t('present.upNext')}</h2>
             {next ? (
               <div className="control-next" onClick={() => emit('next')}>
                 <Stage theme={theme} rounded><SlideView slide={next} theme={theme} presentation={presentation} publicUrl={settings?.publicUrl} preview /></Stage>
@@ -85,7 +85,7 @@ export default function Control() {
             ) : <p className="muted small">{t('present.lastSlide')}</p>}
           </div>
         </aside>
-      </div>
+      </main>
 
       <nav className="control-strip" aria-label={t('editor.slides')}>
         {slides.map((s, i) => {

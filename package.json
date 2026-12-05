@@ -8,7 +8,8 @@
     "dev": "concurrently -k -n server,client \"node --watch server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:security": "node test/security.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -39,5 +40,8 @@
     "react-router-dom": "^7.18.7",
     "socket.io-client": "^4.8.4",
     "vite": "^8.4.1"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

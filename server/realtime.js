@@ -300,15 +300,30 @@ function handleReaction(socket, payload) {
   io.to(presRoom(pid)).emit('reaction', { emoji: payload.emoji, id: Math.random().toString(36).slice(2) });
 }
 
-/** Eenvoudige sliding-window rate limiter per socket. */
+/**
+ * Sliding-window rate limiter per deelnemer (niet per socket), zodat extra verbindingen
+ * openen geen extra antwoorden of reacties oplevert.
+ */
+const buckets = new Map();
 function allow(socket, key, max, windowMs) {
-  const bucket = (socket.data.rl ||= {});
+  const id = `${socket.data.pid}:${socket.data.participantId}:${key}`;
   const t = now();
-  const list = (bucket[key] || []).filter((x) => t - x < windowMs);
-  if (list.length >= max) { bucket[key] = list; return false; }
+  const list = (buckets.get(id) || []).filter((x) => t - x < windowMs);
+  if (list.length >= max) { buckets.set(id, list); return false; }
   list.push(t);
-  bucket[key] = list;
+  buckets.set(id, list);
   return true;
+}
+setInterval(() => {
+  const t = now();
+  for (const [k, list] of buckets) if (!list.length || t - list[list.length - 1] > 60_000) buckets.delete(k);
+}, 60_000).unref();
+
+/** Presentator-sockets blijven alleen geldig zolang de inlogsessie en de toegang dat zijn. */
+function presenterStillAllowed(socket) {
+  const user = userFromCookieHeader(socket.handshake.headers.cookie);
+  const pres = M.getPresentation(socket.data.pid);
+  return Boolean(user && user.id === socket.data.userId && M.canAccess(user, pres));
 }
 
 /* ---------- Socket.IO setup ---------- */
@@ -348,7 +363,12 @@ export function initRealtime(httpServer) {
       socket.emit('state', presenterPayload(pid));
       for (const ev of ['goto', 'next', 'prev', 'timer:start', 'timer:pause', 'timer:stop', 'timer:add', 'voting:set', 'results:set', 'qr:set',
         'open:display', 'open:spotlight', 'open:status', 'open:approveAll', 'open:names', 'results:resetSlide']) {
-        socket.on(ev, (payload) => { try { presenterAction(socket, ev, payload || {}); } catch (e) { console.error(e); } });
+        socket.on(ev, (payload) => {
+          try {
+            if (!presenterStillAllowed(socket)) { socket.emit('auth:expired'); socket.disconnect(true); return; }
+            presenterAction(socket, ev, payload || {});
+          } catch (e) { console.error(e); }
+        });
       }
       socket.on('disconnect', () => {
         if (socket.data.display) { presenters.set(pid, Math.max(0, (presenters.get(pid) || 1) - 1)); setPresenting(pid); }
@@ -370,6 +390,12 @@ export function initRealtime(httpServer) {
       });
     }
   });
+  // Periodiek nalopen: uitgelogd, wachtwoord gewijzigd, account verwijderd of rechten ingetrokken.
+  setInterval(async () => {
+    for (const sock of await io.fetchSockets()) {
+      if (sock.data.role === 'presenter' && !presenterStillAllowed(sock)) { sock.emit('auth:expired'); sock.disconnect(true); }
+    }
+  }, 30_000).unref();
   return io;
 }
 

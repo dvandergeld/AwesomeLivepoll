@@ -60,7 +60,7 @@ export default function Login({ setup = false }) {
   }
 
   return (
-    <div className="auth">
+    <main className="auth">
       <div className="auth-panel">
         <Logo name={settings?.appName} logo={settings?.appLogo} />
         <form className="auth-form" onSubmit={submit}>
@@ -97,6 +97,6 @@ export default function Login({ setup = false }) {
           <p>{t('auth.artText')}</p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

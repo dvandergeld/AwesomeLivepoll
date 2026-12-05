@@ -1,10 +1,10 @@
 export default {
   common: {
-    back: 'Terug', cancel: 'Annuleren', change: 'Wijzigen', close: 'Sluiten', confirm: 'Bevestigen', delete: 'Verwijderen',
+    actions: 'Acties', back: 'Terug', cancel: 'Annuleren', change: 'Wijzigen', close: 'Sluiten', confirm: 'Bevestigen', delete: 'Verwijderen',
     duplicate: 'Dupliceren', edit: 'Bewerken', email: 'E-mailadres', more: 'Meer opties', name: 'Naam', password: 'Wachtwoord',
     remove: 'Verwijderen', save: 'Opslaan', upload: 'Uploaden', uploading: 'Uploaden…',
   },
-  nav: { presentations: 'Presentaties', themes: "Thema's", settings: 'Instellingen', account: 'Mijn account', users: 'Gebruikers', logout: 'Uitloggen' },
+  nav: { main: 'Hoofdnavigatie', presentations: 'Presentaties', themes: "Thema's", settings: 'Instellingen', account: 'Mijn account', users: 'Gebruikers', logout: 'Uitloggen' },
   auth: {
     title: 'Welkom terug', intro: 'Log in om je presentaties te beheren en live te gaan.', login: 'Inloggen',
     setupTitle: 'AwesomeLivepoll inrichten', setupIntro: 'Maak het eerste beheerdersaccount aan. De setup-code vind je in de serverlogs (docker logs).',
@@ -35,8 +35,9 @@ export default {
     noApproved: 'Nog geen antwoorden geselecteerd', noWords: 'Nog geen woorden…',
     placeholderQuestion: 'Typ je vraag…', placeholderTitle: 'Typ een titel…',
   },
+  themeNames: { helder: 'Helder', nacht: 'Nacht', zonsondergang: 'Zonsondergang', oceaan: 'Oceaan', bos: 'Bos', pastel: 'Pastel', mono: 'Mono' },
   sessions: {
-    results: 'Resultaten', viewResults: 'Resultaten & sessies', sessions: 'Sessies', current: 'Huidige sessie', previous: 'Eerdere sessies',
+    answersLabel: 'Antwoorden', results: 'Resultaten', viewResults: 'Resultaten & sessies', sessions: 'Sessies', current: 'Huidige sessie', previous: 'Eerdere sessies',
     numbered: 'Sessie {n}', live: 'Live', subtitle: { one: '{n} sessie met resultaten', other: '{n} sessies met resultaten' },
     count: { one: '{n} sessie', other: '{n} sessies' },
     startNew: 'Nieuwe sessie starten', newTitle: 'Nieuwe sessie starten?',
@@ -73,7 +74,7 @@ export default {
     welcome: 'Welkomstscherm', welcome_desc: 'Met QR-code en deelnamecode',
   },
   editor: {
-    showPresenter: 'Presentator tonen op welkomstscherm', showPresenterHint: 'Met naam, functie en pasfoto (in te stellen bij Mijn account).', presenter: 'Presentator', presenterOwner: 'Eigenaar van de presentatie', presenterNoPhoto: 'Deze presentator heeft nog geen pasfoto; de initialen worden getoond.', askName: 'Naam van deelnemer vragen', askNameHint: 'Deelnemers kunnen hun naam bij hun antwoord zetten.', askNameOff: 'Niet vragen', askNameOptional: 'Optioneel', askNameRequired: 'Verplicht', showNames: 'Namen tonen op het scherm', showNamesHint: 'Uit = namen blijven alleen zichtbaar voor jou bij het modereren.',
+    slidesLabel: 'Slides', inspectorLabel: 'Slide-instellingen', showPresenter: 'Presentator tonen op welkomstscherm', showPresenterHint: 'Met naam, functie en pasfoto (in te stellen bij Mijn account).', presenter: 'Presentator', presenterOwner: 'Eigenaar van de presentatie', presenterNoPhoto: 'Deze presentator heeft nog geen pasfoto; de initialen worden getoond.', askName: 'Naam van deelnemer vragen', askNameHint: 'Deelnemers kunnen hun naam bij hun antwoord zetten.', askNameOff: 'Niet vragen', askNameOptional: 'Optioneel', askNameRequired: 'Verplicht', showNames: 'Namen tonen op het scherm', showNamesHint: 'Uit = namen blijven alleen zichtbaar voor jou bij het modereren.',
     participantCount: 'Aantal deelnemers tonen', participantCountHint: 'Live teller op het welkomstscherm en in de onderbalk.',
     present: 'Presenteren', theme: 'Thema', settings: 'Instellingen', share: 'Deelnemers uitnodigen', code: 'Code',
     openControl: 'Regiescherm openen', export: 'Resultaten exporteren (CSV)', reset: 'Huidige sessie wissen',
@@ -136,7 +137,7 @@ export default {
     sc_fullscreen: 'Volledig scherm', sc_help: 'Deze hulp',
   },
   settings: {
-    jobTitle: 'Functie of omschrijving', jobTitleHint: 'Wordt onder je naam getoond op het welkomstscherm.', jobTitlePlaceholder: 'Bijv. Directeur Innovatie', photo: 'Pasfoto', photoHint: 'Wordt getoond op het welkomstscherm als je dat per presentatie aanzet. Vierkant werkt het best.', photoUpload: 'Pasfoto uploaden', appLogo: 'Logo van de app', appLogoHint: 'Vervangt het standaardlogo in de beheeromgeving, op het inlog- en deelnamescherm en als browsericoon.', publicUrlEnv: 'Ingesteld via de omgevingsvariabele PUBLIC_URL en daarom hier niet te wijzigen.', about: 'Over deze installatie', version: 'Versie', commit: 'Commit', localBuild: 'lokale build', buildDate: 'Gebouwd op',
+    roleFor: 'Rol van {name}', jobTitle: 'Functie of omschrijving', jobTitleHint: 'Wordt onder je naam getoond op het welkomstscherm.', jobTitlePlaceholder: 'Bijv. Directeur Innovatie', photo: 'Pasfoto', photoHint: 'Wordt getoond op het welkomstscherm als je dat per presentatie aanzet. Vierkant werkt het best.', photoUpload: 'Pasfoto uploaden', appLogo: 'Logo van de app', appLogoHint: 'Vervangt het standaardlogo in de beheeromgeving, op het inlog- en deelnamescherm en als browsericoon.', publicUrlEnv: 'Ingesteld via de omgevingsvariabele PUBLIC_URL en daarom hier niet te wijzigen.', about: 'Over deze installatie', version: 'Versie', commit: 'Commit', localBuild: 'lokale build', buildDate: 'Gebouwd op',
     saved: 'Opgeslagen', profile: 'Profiel', interfaceLanguage: 'Taal van de beheeromgeving', changePassword: 'Wachtwoord wijzigen',
     currentPassword: 'Huidig wachtwoord', newPassword: 'Nieuw wachtwoord', confirmPassword: 'Herhaal nieuw wachtwoord',
     pwMismatch: 'De wachtwoorden komen niet overeen.', pwChanged: 'Wachtwoord gewijzigd',

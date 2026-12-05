@@ -40,6 +40,10 @@ app.use(helmet({
   strictTransportSecurity: config.cookieSecure === 'true' ? { maxAge: 15552000 } : false,
   referrerPolicy: { policy: 'same-origin' },
 }));
+app.use((_req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  next();
+});
 app.use(compression());
 
 app.get('/healthz', (_req, res) => {
@@ -50,6 +54,7 @@ app.use('/uploads', express.static(path.join(config.dataDir, 'uploads'), {
   immutable: true, maxAge: '365d', index: false, dotfiles: 'deny',
   setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox"),
 }));
+app.use('/uploads', (_req, res) => res.status(404).end());
 
 app.use('/api', express.json({ limit: '200kb' }), loadUser, csrfGuard, (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
