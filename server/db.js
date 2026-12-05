@@ -79,6 +79,24 @@ const migrations = [
   -- Engels werd de standaardtaal; bestaande gebruikers volgen dat, tenzij een beheerder expliciet een standaardtaal koos.
   UPDATE users SET locale = 'en' WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'defaultLanguage');
   `,
+  // 3: sessies. Elke keer dat een presentatie opnieuw gegeven wordt, gaan de resultaten naar het archief (runs).
+  `
+  ALTER TABLE presentations ADD COLUMN session_no INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE participants ADD COLUMN session_no INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE participants ADD COLUMN joined_at INTEGER;
+  CREATE TABLE runs (
+    id INTEGER PRIMARY KEY,
+    presentation_id TEXT NOT NULL REFERENCES presentations(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    participant_count INTEGER NOT NULL DEFAULT 0,
+    response_count INTEGER NOT NULL DEFAULT 0,
+    snapshot TEXT NOT NULL
+  );
+  CREATE INDEX runs_pres ON runs(presentation_id, number);
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });

@@ -100,3 +100,42 @@ test('presentator op welkomstscherm: alleen als ingeschakeld, valt terug op eige
   pres.settings.showPresenter = true;
   assert.deepEqual(M.getPresenter(pres), { name: 'Test', jobTitle: 'CEO', avatar: '/uploads/abc.png' });
 });
+
+test('sessies: archiveren bewaart resultaten, telt opnieuw en verbonden deelnemers gaan mee', async () => {
+  const S = await import('../server/sessions.js');
+  const id = M.createPresentation(user, 'Tour');
+  const slide = M.getSlides(id).find((s) => s.type === 'multiple_choice');
+  const addP = (tok) => db.prepare('INSERT INTO participants (presentation_id, token_hash, created_at, joined_at) VALUES (?, ?, ?, ?)').run(id, tok, now(), now()).lastInsertRowid;
+  const answer = (pid, opt) => db.prepare('INSERT INTO responses (slide_id, participant_id, value, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(slide.id, pid, JSON.stringify({ choices: [opt] }), 'approved', now(), now());
+  const a = addP('a'), b = addP('b');
+  answer(a, slide.data.options[0].id); answer(b, slide.data.options[1].id);
+  assert.equal(S.currentSession(id).participants, 2);
+  assert.equal(S.currentSession(id).responses, 2);
+
+  const runId = S.archiveSession(id, 'Amsterdam', [a]);
+  assert.ok(runId);
+  const cur = S.currentSession(id);
+  assert.equal(cur.responses, 0);
+  assert.equal(cur.participants, 1, 'alleen de verbonden deelnemer gaat mee');
+  assert.equal(cur.number, 2);
+
+  const past = S.getSession(id, runId);
+  assert.equal(past.session.name, 'Amsterdam');
+  assert.equal(past.session.participants, 2);
+  assert.equal(past.results[slide.id].total, 2);
+  // Momentopname blijft intact als de slide later wordt aangepast of verwijderd.
+  M.deleteSlide(slide);
+  assert.equal(S.getSession(id, runId).slides.length, 2);
+  const csv = S.csvRows(S.getSession(id, runId));
+  assert.equal(csv.length, 2);
+  assert.match(csv[0], /"1 – Amsterdam"/);
+  assert.match(csv[0], /"P1"/);
+
+  // Lege sessie wordt niet gearchiveerd, wel gereset.
+  assert.equal(S.archiveSession(id, '', []), null);
+  assert.equal(S.listSessions(id).past.length, 1);
+  assert.ok(S.renameSession(id, runId, 'Utrecht'));
+  assert.ok(S.deleteSession(id, runId));
+  assert.equal(S.listSessions(id).past.length, 0);
+});

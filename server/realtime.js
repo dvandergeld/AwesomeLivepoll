@@ -3,6 +3,7 @@ import { db, now, parseJson } from './db.js';
 import { userFromCookieHeader } from './auth.js';
 import { parseCookies, sha256, sameOrigin, audienceCookie } from './security.js';
 import * as M from './model.js';
+import * as S from './sessions.js';
 import { isQuestion, REACTIONS } from '../shared/slides.js';
 
 let io = null;
@@ -95,6 +96,7 @@ function presenterPayload(pid) {
     state: st,
     results: current ? { [current.id]: M.computeResults(current, { includeAll: true }) } : {},
     participants: audience.get(pid)?.size || 0,
+    joined: S.joinedCount(pid),
     serverNow: now(),
   };
 }
@@ -168,7 +170,7 @@ function scheduleResults(pid) {
 }
 
 function emitPresence(pid) {
-  io.to(presRoom(pid)).emit('presence', { participants: audience.get(pid)?.size || 0 });
+  io.to(presRoom(pid)).emit('presence', { participants: audience.get(pid)?.size || 0, joined: S.joinedCount(pid) });
 }
 
 function setPresenting(pid) {
@@ -353,6 +355,7 @@ export function initRealtime(httpServer) {
       });
     } else {
       socket.join(audRoom(pid));
+      S.touchParticipant(pid, socket.data.participantId);
       const map = audience.get(pid) || new Map();
       audience.set(pid, map);
       map.set(socket.data.participantId, (map.get(socket.data.participantId) || 0) + 1);
@@ -375,6 +378,7 @@ const isLoaded = (pid) => states.has(pid);
 export const live = {
   presentationChanged(pid) { if (isLoaded(pid)) broadcast(pid); },
   slideChanged(pid, slideId) { if (isLoaded(pid) && states.get(pid).slideId === slideId) broadcast(pid); else if (isLoaded(pid)) io?.to(presRoom(pid)).emit('state', presenterPayload(pid)); },
+  connectedParticipants(pid) { return [...(audience.get(pid)?.keys() || [])]; },
   resultsReset(pid) { if (isLoaded(pid)) { states.get(pid).spotlightId = null; broadcast(pid); } },
   userChanged(userId) {
     for (const pid of states.keys()) {

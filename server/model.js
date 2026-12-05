@@ -82,9 +82,11 @@ export const presentationSettingsSchema = z.object({
   progressBar: z.boolean(),
   showPresenter: z.boolean(),
   presenterId: z.number().int().positive().nullable(),
+  showParticipantCount: z.boolean(),
 });
 export const DEFAULT_PRES_SETTINGS = {
   reactions: true, audienceSeesResults: false, showJoinBar: true, progressBar: true, showPresenter: false, presenterId: null,
+  showParticipantCount: true,
 };
 
 /** Presentatorprofiel voor het welkomstscherm, of null als dat uit staat. */
@@ -124,6 +126,8 @@ const rowToPresentation = (r) => r && ({
   updatedAt: r.updated_at,
   slideCount: r.slide_count,
   responseCount: r.response_count,
+  participantCount: r.participant_count,
+  pastSessions: r.past_sessions,
 });
 
 export function getPresentation(id) {
@@ -135,7 +139,9 @@ export function listPresentations(user) {
   return db.prepare(`
     SELECT p.*, u.name AS owner_name,
       (SELECT COUNT(*) FROM slides s WHERE s.presentation_id = p.id) AS slide_count,
-      (SELECT COUNT(*) FROM responses r JOIN slides s ON s.id = r.slide_id WHERE s.presentation_id = p.id) AS response_count
+      (SELECT COUNT(*) FROM responses r JOIN slides s ON s.id = r.slide_id WHERE s.presentation_id = p.id) AS response_count,
+      (SELECT COUNT(*) FROM participants pa WHERE pa.presentation_id = p.id AND pa.session_no = p.session_no) AS participant_count,
+      (SELECT COUNT(*) FROM runs ru WHERE ru.presentation_id = p.id) AS past_sessions
     FROM presentations p JOIN users u ON u.id = p.owner_id ${where} ORDER BY p.updated_at DESC`)
     .all({ uid: user.id }).map(rowToPresentation);
 }

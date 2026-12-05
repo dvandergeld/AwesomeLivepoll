@@ -12,6 +12,7 @@ import {
   verifyLogin, createSession, destroySession, requireAuth, requireAdmin, hashPassword, publicUser,
 } from '../auth.js';
 import * as M from '../model.js';
+import * as S from '../sessions.js';
 import { DEFAULT_THEME_ID } from '../../shared/themes.js';
 import { SLIDE_TYPES } from '../../shared/slides.js';
 import { live } from '../realtime.js';
@@ -315,39 +316,71 @@ api.delete('/slides/:slideId', requireAuth, (req, res) => {
 api.get('/presentations/:id/results', requireAuth, (req, res) => {
   const pres = loadPres(req, res); if (!pres) return;
   const results = Object.fromEntries(M.getSlides(pres.id).map((s) => [s.id, M.computeResults(s, { includeAll: true })]));
-  const participants = db.prepare('SELECT COUNT(*) AS n FROM participants WHERE presentation_id = ?').get(pres.id).n;
-  res.json({ results, participants });
+  res.json({ results, participants: S.joinedCount(pres.id) });
 });
+// Lopende sessie wissen zonder te bewaren (na een repetitie).
 api.delete('/presentations/:id/results', requireAuth, (req, res) => {
   const pres = loadPres(req, res); if (!pres) return;
-  db.prepare('DELETE FROM responses WHERE slide_id IN (SELECT id FROM slides WHERE presentation_id = ?)').run(pres.id);
+  S.clearCurrent(pres.id, live.connectedParticipants(pres.id));
   live.resultsReset(pres.id);
   res.json({ ok: true });
 });
+
+/* ---------- Sessies (eerdere keren dat de presentatie gegeven is) ---------- */
+const csvName = (pres, suffix) => `${pres.title.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || 'results'}${suffix}.csv`;
+function sendCsv(res, filename, rows) {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(S.csvDocument(rows));
+}
+const sessionId = z.union([z.literal('current'), z.coerce.number().int().positive()]);
+
+api.get('/presentations/:id/sessions', requireAuth, (req, res) => {
+  const pres = loadPres(req, res); if (!pres) return;
+  res.json(S.listSessions(pres.id));
+});
+api.post('/presentations/:id/sessions', requireAuth, h((req, res) => {
+  const pres = loadPres(req, res); if (!pres) return;
+  const { name } = z.object({ name: z.string().trim().max(80).optional() }).parse(req.body || {});
+  const archivedId = S.archiveSession(pres.id, name, live.connectedParticipants(pres.id));
+  live.resultsReset(pres.id);
+  res.json({ archivedId, ...S.listSessions(pres.id) });
+}));
+api.get('/presentations/:id/sessions/:sid', requireAuth, (req, res) => {
+  const pres = loadPres(req, res); if (!pres) return;
+  const sid = sessionId.safeParse(req.params.sid);
+  const data = sid.success && S.getSession(pres.id, sid.data);
+  if (!data) return res.status(404).json({ error: 'not_found' });
+  const { responses, ...rest } = data;
+  res.json(rest);
+});
+api.patch('/presentations/:id/sessions/:sid', requireAuth, h((req, res) => {
+  const pres = loadPres(req, res); if (!pres) return;
+  const id = z.coerce.number().int().positive().parse(req.params.sid);
+  const { name } = z.object({ name: z.string().trim().max(80) }).parse(req.body);
+  if (!S.renameSession(pres.id, id, name)) return res.status(404).json({ error: 'not_found' });
+  res.json(S.listSessions(pres.id));
+}));
+api.delete('/presentations/:id/sessions/:sid', requireAuth, h((req, res) => {
+  const pres = loadPres(req, res); if (!pres) return;
+  const id = z.coerce.number().int().positive().parse(req.params.sid);
+  if (!S.deleteSession(pres.id, id)) return res.status(404).json({ error: 'not_found' });
+  res.json(S.listSessions(pres.id));
+}));
+api.get('/presentations/:id/sessions/:sid/export.csv', requireAuth, (req, res) => {
+  const pres = loadPres(req, res); if (!pres) return;
+  const sid = sessionId.safeParse(req.params.sid);
+  const data = sid.success && S.getSession(pres.id, sid.data);
+  if (!data) return res.status(404).json({ error: 'not_found' });
+  sendCsv(res, csvName(pres, `-session-${data.session.number}`), S.csvRows(data));
+});
+// Alle sessies in één bestand (oudste eerst), of met ?session=current alleen de lopende.
 api.get('/presentations/:id/export.csv', requireAuth, (req, res) => {
   const pres = loadPres(req, res); if (!pres) return;
-  const esc = (v) => {
-    let s = String(v ?? '');
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // CSV-injectie in spreadsheets voorkomen
-    return `"${s.replace(/"/g, '""')}"`;
-  };
-  const lines = [['slide', 'type', 'question', 'participant', 'answer', 'status', 'time'].map(esc).join(',')];
-  M.getSlides(pres.id).forEach((s, i) => {
-    const rows = db.prepare('SELECT participant_id, value, status, created_at FROM responses WHERE slide_id = ? ORDER BY created_at').all(s.id);
-    for (const r of rows) {
-      const v = parseJson(r.value, {});
-      let answer = '';
-      if (s.type === 'multiple_choice') answer = (v.choices || []).map((c) => s.data.options.find((o) => o.id === c)?.label || c).join(' | ');
-      else if (s.type === 'wordcloud') answer = (v.words || []).join(' | ');
-      else if (s.type === 'open') answer = v.name ? `${v.text} — ${v.name}` : v.text;
-      else if (s.type === 'scale') answer = s.data.statements.map((st) => `${st.label}: ${v.ratings?.[st.id] ?? '-'}`).join(' | ');
-      lines.push([i + 1, s.type, s.data.title, r.participant_id, answer, r.status, new Date(r.created_at).toISOString()].map(esc).join(','));
-    }
-  });
-  const fname = pres.title.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || 'resultaten';
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${fname}.csv"`);
-  res.send('﻿' + lines.join('\r\n'));
+  if (req.query.session === 'current') return sendCsv(res, csvName(pres, ''), S.csvRows(S.getSession(pres.id, 'current')));
+  const { current, past } = S.listSessions(pres.id);
+  const ids = [...past.map((p) => p.id).reverse(), ...(current.responses ? ['current'] : [])];
+  sendCsv(res, csvName(pres, '-all-sessions'), ids.flatMap((id) => S.csvRows(S.getSession(pres.id, id))));
 });
 
 /* ---------- Deelnemers ---------- */
@@ -359,9 +392,12 @@ api.post('/join', joinLimiter, h(async (req, res) => {
   if (!row) return res.status(404).json({ error: 'bad_code' });
   const cookieName = audienceCookie(row.id);
   const existing = parseCookies(req.headers.cookie)[cookieName];
-  if (!existing || !db.prepare('SELECT 1 FROM participants WHERE token_hash = ? AND presentation_id = ?').get(sha256(existing), row.id)) {
+  const known = existing && db.prepare('SELECT id FROM participants WHERE token_hash = ? AND presentation_id = ?').get(sha256(existing), row.id);
+  if (known) S.touchParticipant(row.id, known.id);
+  else {
     const token = randomToken();
-    db.prepare('INSERT INTO participants (presentation_id, token_hash, created_at) VALUES (?, ?, ?)').run(row.id, sha256(token), now());
+    const sessionNo = db.prepare('SELECT session_no FROM presentations WHERE id = ?').get(row.id).session_no;
+    db.prepare('INSERT INTO participants (presentation_id, token_hash, created_at, session_no, joined_at) VALUES (?, ?, ?, ?, ?)').run(row.id, sha256(token), now(), sessionNo, now());
     res.cookie(cookieName, token, cookieOptions(req, 30 * 86400_000));
   }
   res.json({ presentationId: row.id });

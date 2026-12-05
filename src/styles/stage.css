@@ -40,7 +40,7 @@
 .sv-welcome.no-qr .sv-head { flex: none; }
 .sv-welcome.img-left .sv-content, .sv-welcome.img-right .sv-content { flex-direction: column; justify-content: center; align-items: flex-start; gap: 40px; }
 .sv-welcome.img-left .sv-head, .sv-welcome.img-right .sv-head { flex: none; }
-.sv-welcome.img-left .join-card, .sv-welcome.img-right .join-card { transform: scale(.82); transform-origin: left top; }
+.sv-welcome.img-left .welcome-join, .sv-welcome.img-right .welcome-join { transform: scale(.82); transform-origin: left top; align-items: flex-start; }
 
 /* Tussenscherm */
 .sv-content.cl-center, .cl-center .sv-content { justify-content: center; align-items: center; text-align: center; }
@@ -187,3 +187,16 @@
 .ow-name.big { font-size: 30px; margin-top: 0; }
 .ow-list li .ow-name { display: inline; margin: 0 0 0 14px; }
 .ow-list li .ow-name::before { content: '— '; }
+
+/* Aantal deelnemers */
+.welcome-join { display: flex; flex-direction: column; align-items: center; gap: 26px; }
+.joined-chip { display: inline-flex; align-items: center; gap: 14px; padding: 14px 28px 14px 24px; border-radius: 999px; background: var(--t-surface); border: 1px solid var(--t-line); font-size: 28px; color: var(--t-muted); }
+.joined-chip svg { color: var(--t-accent); }
+.joined-chip strong { font-size: 36px; font-weight: 800; color: var(--t-text); font-variant-numeric: tabular-nums; }
+.joined-chip strong.bump { animation: joined-bump .5s var(--ease, ease); }
+@keyframes joined-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: var(--t-accent); } 100% { transform: scale(1); } }
+.sv-head .joined-chip { margin-top: 36px; }
+.sv-welcome.no-qr .joined-chip { align-self: center; }
+.sv-counts { display: inline-flex; align-items: center; gap: 28px; }
+.sv-count.muted { color: var(--t-muted); font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .joined-chip strong.bump { animation: none; } }

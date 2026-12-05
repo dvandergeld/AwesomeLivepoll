@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Users, Smartphone } from 'lucide-react';
+import { Users, Smartphone, CheckCircle2 } from 'lucide-react';
 import { themeVars, formatCode } from '../../lib/theme.js';
 import { makeT } from '../../lib/i18n.jsx';
 import { useCountdown } from '../../lib/hooks.js';
@@ -60,6 +60,20 @@ function JoinCard({ code, publicUrl, t, big = false }) {
   );
 }
 
+/** Live teller van het aantal deelnemers; telt zichtbaar op bij nieuwe deelnemers. */
+function JoinedChip({ n, t }) {
+  const prev = useRef(n);
+  const [bump, setBump] = useState(0);
+  useEffect(() => { if (n > prev.current) setBump((b) => b + 1); prev.current = n; }, [n]);
+  return (
+    <div className="joined-chip" aria-live="polite">
+      <Users size={30} />
+      <strong key={bump} className={bump ? 'bump' : ''}>{n}</strong>
+      <span>{t('stage.joined', { n })}</span>
+    </div>
+  );
+}
+
 export function TimerBadge({ endsAt, offset = 0, total }) {
   const left = useCountdown(endsAt, offset);
   if (left == null) return null;
@@ -83,6 +97,7 @@ export function TimerBadge({ endsAt, offset = 0, total }) {
  */
 export function SlideView({
   slide, theme, results, state = {}, presentation, publicUrl, offset = 0, slideIndex = 0, slideCount = 1, preview = false,
+  participants = null,
 }) {
   if (!slide) return null;
   const lang = presentation?.language || 'nl';
@@ -94,11 +109,18 @@ export function SlideView({
   const visible = state.resultsVisible || preview;
   const img = d.image?.url ? d.image : null;
   const total = results?.total || 0;
+  // Aantal deelnemers alleen live tonen (niet in previews) en als het niet is uitgezet.
+  const showCount = participants != null && settings.showParticipantCount !== false;
 
   let body = null;
   switch (slide.type) {
     case 'welcome':
-      body = d.showQr ? <JoinCard code={code} publicUrl={publicUrl} t={t} big /> : null;
+      body = d.showQr ? (
+        <div className="welcome-join">
+          <JoinCard code={code} publicUrl={publicUrl} t={t} big />
+          {showCount && <JoinedChip n={participants} t={t} />}
+        </div>
+      ) : null;
       break;
     case 'multiple_choice': {
       const reveal = state.resultsVisible && !state.votingOpen;
@@ -152,6 +174,7 @@ export function SlideView({
               {d.title || (question ? t('stage.placeholderQuestion') : t('stage.placeholderTitle'))}
             </h1>
             {d.description && <p className="sv-desc">{d.description}</p>}
+            {slide.type === 'welcome' && !d.showQr && showCount && <JoinedChip n={participants} t={t} />}
             {slide.type === 'welcome' && presentation?.presenter && <PresenterCard presenter={presentation.presenter} />}
           </header>
           {body && <div className="sv-body">{body}</div>}
@@ -164,7 +187,10 @@ export function SlideView({
             <Smartphone size={22} />
             {t('stage.joinBar', { host: hostOf(publicUrl) })} <strong>{formatCode(code)}</strong>
           </span>
-          {question && <span className="sv-count"><Users size={22} /> {total}</span>}
+          <span className="sv-counts">
+            {question && <span className="sv-count" title={t('stage.responses', { n: total })}><CheckCircle2 size={22} /> {total}</span>}
+            {showCount && <span className="sv-count muted"><Users size={22} /> {participants}</span>}
+          </span>
         </footer>
       )}
       {settings.progressBar !== false && slideCount > 1 && (

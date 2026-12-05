@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Play, Palette, Settings2, Share2, Download, RotateCcw, MoreHorizontal, Check, Loader2, AlertCircle,
-  Copy, RefreshCw, Eye, EyeOff, MonitorSmartphone, Link as LinkIcon,
+  Copy, RefreshCw, Eye, EyeOff, MonitorSmartphone, Link as LinkIcon, BarChart3, History,
 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useT, LANGUAGES } from '../lib/i18n.jsx';
@@ -146,6 +146,12 @@ export default function Editor() {
     await api(`/presentations/${id}/results`, { method: 'DELETE' });
     toast(t('editor.resetDone'));
   }
+  async function newSession() {
+    const ok = await confirm({ title: t('sessions.newTitle'), message: t('sessions.newText'), confirmLabel: t('sessions.startNew') });
+    if (!ok) return;
+    await api(`/presentations/${id}/sessions`, { method: 'POST', body: {} });
+    toast(t('sessions.started'));
+  }
   const present = async () => { await flush(); window.open(`/present/${id}`, '_blank'); };
 
   const selected = slides.find((s) => s.id === selectedId);
@@ -187,9 +193,12 @@ export default function Editor() {
           <Menu trigger={({ toggle }) => <Button variant="ghost" icon={MoreHorizontal} onClick={toggle} aria-label={t('common.more')} />}>
             <MenuItem icon={Share2} onClick={() => setModal('share')}>{t('editor.share')}</MenuItem>
             <MenuItem icon={MonitorSmartphone} onClick={() => window.open(`/present/${id}/control`, '_blank')}>{t('editor.openControl')}</MenuItem>
-            <MenuItem icon={Download} onClick={() => { window.location.href = `/api/presentations/${id}/export.csv`; }}>{t('editor.export')}</MenuItem>
+            <MenuItem icon={BarChart3} onClick={() => navigate(`/admin/results/${id}`)}>{t('sessions.viewResults')}</MenuItem>
+            <MenuItem icon={History} onClick={newSession}>{t('sessions.startNew')}</MenuItem>
+            <MenuItem icon={Download} onClick={() => { window.location.href = `/api/presentations/${id}/export.csv`; }}>{t('sessions.exportAll')}</MenuItem>
             <MenuItem icon={RotateCcw} danger onClick={resetResults}>{t('editor.reset')}</MenuItem>
           </Menu>
+          <Button variant="ghost" icon={BarChart3} onClick={() => navigate(`/admin/results/${id}`)}>{t('sessions.results')}</Button>
           <Button variant="primary" icon={Play} onClick={present}>{t('editor.present')}</Button>
         </div>
       </header>
@@ -257,6 +266,7 @@ export default function Editor() {
           <Toggle label={t('editor.audienceResults')} hint={t('editor.audienceResultsHint')} checked={pres.settings.audienceSeesResults} onChange={(v) => patchPres({ settings: { audienceSeesResults: v } })} />
           <Toggle label={t('editor.joinBar')} hint={t('editor.joinBarHint')} checked={pres.settings.showJoinBar} onChange={(v) => patchPres({ settings: { showJoinBar: v } })} />
           <Toggle label={t('editor.progressBar')} checked={pres.settings.progressBar} onChange={(v) => patchPres({ settings: { progressBar: v } })} />
+          <Toggle label={t('editor.participantCount')} hint={t('editor.participantCountHint')} checked={pres.settings.showParticipantCount !== false} onChange={(v) => patchPres({ settings: { showParticipantCount: v } })} />
         </div>
       </Modal>
 

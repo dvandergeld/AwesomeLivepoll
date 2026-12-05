@@ -12,6 +12,7 @@ const Editor = lazy(() => import('./pages/Editor.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const Present = lazy(() => import('./pages/Present.jsx'));
 const Control = lazy(() => import('./pages/Control.jsx'));
+const Results = lazy(() => import('./pages/Results.jsx'));
 
 function RequireAuth({ children }) {
   const { user } = useApp();
@@ -40,6 +41,7 @@ export default function App() {
                 <Route index element={<Dashboard />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="settings/:tab" element={<Settings />} />
+                <Route path="results/:id" element={<Results />} />
               </Route>
               <Route path="/admin/p/:id" element={<RequireAuth><Editor /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />

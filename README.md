@@ -16,6 +16,10 @@ Eén app (Node.js + React, één container) met SQLite-opslag in een Docker-volu
 
 Per slide: afbeelding (links, rechts, boven of als achtergrond), timer (automatisch of handmatig starten), resultaten *live*, *na de timer* of *handmatig*, antwoord wijzigen toestaan, resultaten op telefoons, en notities voor de presentator.
 
+**Sessies en resultaten**: geef je een presentatie vaker, dan start je een nieuwe sessie (het presentatiescherm stelt dat zelf voor als de vorige sessie meer dan 2 uur oud is). De resultaten van eerdere sessies blijven bewaard en zijn te bekijken op de pagina *Results*, met grafieken, alle open antwoorden en per sessie het aantal deelnemers, antwoorden, datum en duur. Exporteer één sessie of alle sessies samen als CSV (met een kolom per sessie en geanonimiseerde deelnemers P1, P2, …). Sessies kun je een naam geven of verwijderen.
+
+**Aantal deelnemers**: live teller op het welkomstscherm, in de onderbalk van elke slide en in het regiescherm (deelnemers in deze sessie en nu online). Per presentatie uit te zetten.
+
 **Presentatiemodus** (`/present/:id`): volledig scherm, werkbalk die zichzelf verbergt, sneltoetsen (→ ← Home End R L T Q M B F ?), QR-overlay, zwart scherm en zwevende emoji-reacties van het publiek.
 **Regiescherm** (`/present/:id/control`): voor een tweede scherm of tablet, met live preview, volgende slide, notities, timer- en stembediening en moderatie die het publiek niet ziet.
 

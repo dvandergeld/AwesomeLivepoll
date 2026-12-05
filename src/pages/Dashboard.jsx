@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Play, MoreHorizontal, Copy, Trash2, Pencil, Search, Presentation, Layers, MessageSquare } from 'lucide-react';
+import { Plus, Play, MoreHorizontal, Copy, Trash2, Pencil, Search, Presentation, Layers, MessageSquare, Users, BarChart3, History } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useT } from '../lib/i18n.jsx';
 import { useApp } from '../lib/app.jsx';
@@ -99,13 +99,18 @@ export default function Dashboard() {
                   <Menu trigger={({ toggle }) => <Button variant="ghost" size="sm" icon={MoreHorizontal} onClick={toggle} aria-label={t('common.more')} />}>
                     <MenuItem icon={Pencil} onClick={() => navigate(`/admin/p/${p.id}`)}>{t('common.edit')}</MenuItem>
                     <MenuItem icon={Play} onClick={() => window.open(`/present/${p.id}`, '_blank')}>{t('editor.present')}</MenuItem>
+                    <MenuItem icon={BarChart3} onClick={() => navigate(`/admin/results/${p.id}`)}>{t('sessions.results')}</MenuItem>
                     <MenuItem icon={Copy} onClick={() => duplicate(p)}>{t('common.duplicate')}</MenuItem>
                     <MenuItem icon={Trash2} danger onClick={() => remove(p)}>{t('common.delete')}</MenuItem>
                   </Menu>
                 </div>
                 <div className="pres-meta">
                   <span><Layers size={14} /> {t('dashboard.slides', { n: p.slideCount })}</span>
-                  <span><MessageSquare size={14} /> {p.responseCount}</span>
+                  <span title={t('sessions.participants')}><Users size={14} /> {p.participantCount}</span>
+                  <Link to={`/admin/results/${p.id}`} className="meta-link" title={t('sessions.results')}><MessageSquare size={14} /> {p.responseCount}</Link>
+                  {p.pastSessions > 0 && (
+                    <Link to={`/admin/results/${p.id}`} className="meta-link sessions-chip"><History size={14} /> {t('sessions.count', { n: p.pastSessions + (p.responseCount ? 1 : 0) })}</Link>
+                  )}
                   <span className="code-chip">{formatCode(p.joinCode)}</span>
                 </div>
                 <div className="pres-foot">

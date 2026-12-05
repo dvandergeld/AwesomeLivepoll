@@ -42,7 +42,8 @@ export default function Control() {
         </div>
         <div className="control-stats">
           {!connected && <span className="stat warn"><WifiOff size={16} /> {t('present.reconnecting')}</span>}
-          <span className="stat"><Users size={16} /> {data.participants} <small>{t('present.participants')}</small></span>
+          <span className="stat" title={t('present.joinedOnline', { joined: data.joined ?? 0, online: data.participants })}><Users size={16} /> {data.joined ?? data.participants} <small>{t('present.participants')}</small></span>
+          <span className="stat"><span className="online-dot" /> {data.participants} <small>{t('present.online')}</small></span>
           {slide && isQuestion(slide.type) && <span className="stat"><CheckCircle2 size={16} /> {results?.total || 0} <small>{t('present.responsesLabel')}</small></span>}
           <a className="btn btn-soft btn-sm" href={`/present/${id}`} target="_blank" rel="noreferrer"><ExternalLink size={16} />{t('present.openDisplay')}</a>
         </div>
@@ -54,7 +55,7 @@ export default function Control() {
             <span className="live-dot">LIVE</span>
             <Stage theme={theme} rounded>
               <SlideView slide={slide} theme={theme} results={results} state={state} presentation={presentation}
-                publicUrl={settings?.publicUrl} offset={offset.current} slideIndex={index} slideCount={slides.length} />
+                publicUrl={settings?.publicUrl} offset={offset.current} slideIndex={index} slideCount={slides.length} participants={data.joined ?? 0} />
             </Stage>
           </div>
           <div className="control-buttons">

@@ -23,7 +23,7 @@ export function usePresenterSocket(presentationId) {
     socket.on('results', ({ slideId, results, participants }) => {
       setData((d) => (d ? { ...d, participants, results: { ...d.results, [slideId]: results } } : d));
     });
-    socket.on('presence', ({ participants }) => setData((d) => (d ? { ...d, participants } : d)));
+    socket.on('presence', ({ participants, joined }) => setData((d) => (d ? { ...d, participants, joined } : d)));
     socket.on('reaction', (r) => {
       const item = { ...r, x: 8 + Math.random() * 84, drift: (Math.random() - 0.5) * 120, born: Date.now() };
       setReactions((list) => [...list.slice(-40), item]);
