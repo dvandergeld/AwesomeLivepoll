@@ -16,9 +16,10 @@ export default function AdminLayout() {
       <header className="topbar">
         <NavLink to="/admin" className="topbar-brand"><Logo name={settings?.appName} small /></NavLink>
         <nav className="topbar-nav">
-          <NavLink to="/admin" end><LayoutGrid size={18} />{t('nav.presentations')}</NavLink>
-          <NavLink to="/admin/settings/themes"><Palette size={18} />{t('nav.themes')}</NavLink>
-          <NavLink to="/admin/settings" end><SettingsIcon size={18} />{t('nav.settings')}</NavLink>
+          <NavLink to="/admin" end><LayoutGrid size={18} /><span>{t('nav.presentations')}</span></NavLink>
+          <NavLink to="/admin/settings/themes"><Palette size={18} /><span>{t('nav.themes')}</span></NavLink>
+          {user.role === 'admin' && <NavLink to="/admin/settings/users"><Users size={18} /><span>{t('nav.users')}</span></NavLink>}
+          <NavLink to="/admin/settings" end><SettingsIcon size={18} /><span>{t('nav.settings')}</span></NavLink>
         </nav>
         <Menu trigger={({ toggle }) => (
           <button type="button" className="user-chip" onClick={toggle}>
