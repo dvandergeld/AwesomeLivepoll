@@ -14,7 +14,7 @@ export default function AdminLayout() {
   return (
     <div className="admin">
       <header className="topbar">
-        <NavLink to="/admin" className="topbar-brand"><Logo name={settings?.appName} small /></NavLink>
+        <NavLink to="/admin" className="topbar-brand"><Logo name={settings?.appName} logo={settings?.appLogo} small /></NavLink>
         <nav className="topbar-nav">
           <NavLink to="/admin" end><LayoutGrid size={18} /><span>{t('nav.presentations')}</span></NavLink>
           <NavLink to="/admin/settings/themes"><Palette size={18} /><span>{t('nav.themes')}</span></NavLink>
@@ -23,7 +23,7 @@ export default function AdminLayout() {
         </nav>
         <Menu trigger={({ toggle }) => (
           <button type="button" className="user-chip" onClick={toggle}>
-            <span className="avatar">{initials}</span>
+            {user.avatar ? <img className="avatar" src={user.avatar} alt="" /> : <span className="avatar">{initials}</span>}
             <span className="user-chip-name">{user.name}</span>
             <ChevronDown size={16} />
           </button>

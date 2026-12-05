@@ -39,6 +39,7 @@ export default function Editor() {
   const [slides, setSlides] = useState([]);
   const [theme, setTheme] = useState(null);
   const [themes, setThemes] = useState([]);
+  const [presenters, setPresenters] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [saveState, setSaveState] = useState('saved');
   const [showSample, setShowSample] = useState(true);
@@ -51,6 +52,7 @@ export default function Editor() {
       setPres(r.presentation); setSlides(r.slides); setTheme(r.theme); setSelectedId(r.slides[0]?.id);
     }).catch(() => navigate('/admin', { replace: true }));
     api('/themes').then((r) => setThemes(r.themes));
+    api('/presenters').then((r) => setPresenters(r.presenters)).catch(() => {});
   }, [id, navigate]);
 
   /* ---------- Autosave ---------- */
@@ -242,6 +244,15 @@ export default function Editor() {
               {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
             </select>
           </Field>
+          <Toggle label={t('editor.showPresenter')} hint={t('editor.showPresenterHint')} checked={pres.settings.showPresenter} onChange={(v) => patchPres({ settings: { showPresenter: v } })} />
+          {pres.settings.showPresenter && (
+            <Field label={t('editor.presenter')} hint={pres.presenter && !pres.presenter.avatar ? t('editor.presenterNoPhoto') : undefined}>
+              <select className="input" value={pres.settings.presenterId ?? ''} onChange={(e) => patchPres({ settings: { presenterId: e.target.value ? Number(e.target.value) : null } })}>
+                <option value="">{t('editor.presenterOwner')}</option>
+                {presenters.filter((p) => p.id !== pres.ownerId).map((p) => <option key={p.id} value={p.id}>{p.name}{p.jobTitle ? ` · ${p.jobTitle}` : ''}</option>)}
+              </select>
+            </Field>
+          )}
           <Toggle label={t('editor.reactions')} hint={t('editor.reactionsHint')} checked={pres.settings.reactions} onChange={(v) => patchPres({ settings: { reactions: v } })} />
           <Toggle label={t('editor.audienceResults')} hint={t('editor.audienceResultsHint')} checked={pres.settings.audienceSeesResults} onChange={(v) => patchPres({ settings: { audienceSeesResults: v } })} />
           <Toggle label={t('editor.joinBar')} hint={t('editor.joinBarHint')} checked={pres.settings.showJoinBar} onChange={(v) => patchPres({ settings: { showJoinBar: v } })} />

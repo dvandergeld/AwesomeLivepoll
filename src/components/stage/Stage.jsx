@@ -5,6 +5,7 @@ import { makeT } from '../../lib/i18n.jsx';
 import { useCountdown } from '../../lib/hooks.js';
 import { isQuestion } from '../../../shared/slides.js';
 import QRCode from './QRCode.jsx';
+import PresenterCard from './PresenterCard.jsx';
 import WordCloud from './WordCloud.jsx';
 import OpenWall from './OpenWall.jsx';
 import { BarChart, ColumnChart, DonutChart, ScaleChart, Waiting } from './Charts.jsx';
@@ -115,7 +116,8 @@ export function SlideView({
     case 'open': {
       const items = (results?.items || []).filter((i) => i.status === 'approved');
       body = visible
-        ? <OpenWall items={items} mode={state.openDisplay || d.display} spotlightId={state.spotlightId} t={t} />
+        ? <OpenWall items={items} mode={state.openDisplay || d.display} spotlightId={state.spotlightId} t={t}
+          showNames={d.askName !== 'off' && (state.showNames ?? d.showNames) !== false} />
         : <Waiting count={total} t={t} />;
       break;
     }
@@ -129,6 +131,12 @@ export function SlideView({
   const layoutClass = img ? `img-${img.layout}` : 'no-img';
   const contentLayout = slide.type === 'content' ? `cl-${d.layout}` : '';
   const titleBase = slide.type === 'welcome' ? 104 : slide.type === 'content' ? (d.layout === 'bignumber' ? 240 : 88) : 60;
+  let titleFont = titleSize(d.title, titleBase);
+  if (slide.type === 'welcome' && d.showQr && (!img || img.layout === 'background') && d.title) {
+    // Next to the join card the title column is ~420px wide: never let a single word break mid-word.
+    const longest = Math.max(...d.title.split(/\s+/).map((w) => w.length));
+    titleFont = Math.min(titleFont, Math.floor(420 / (0.62 * longest)));
+  }
   const showFooter = settings.showJoinBar !== false && slide.type !== 'welcome';
 
   return (
@@ -140,10 +148,11 @@ export function SlideView({
         <div className="sv-content">
           <header className="sv-head">
             {slide.type === 'content' && d.layout === 'quote' && <span className="sv-quote-mark">“</span>}
-            <h1 className={`sv-title ${!d.title ? 'placeholder' : ''}`} style={{ fontSize: titleSize(d.title, titleBase) }}>
+            <h1 className={`sv-title ${!d.title ? 'placeholder' : ''}`} style={{ fontSize: titleFont }}>
               {d.title || (question ? t('stage.placeholderQuestion') : t('stage.placeholderTitle'))}
             </h1>
             {d.description && <p className="sv-desc">{d.description}</p>}
+            {slide.type === 'welcome' && presentation?.presenter && <PresenterCard presenter={presentation.presenter} />}
           </header>
           {body && <div className="sv-body">{body}</div>}
         </div>

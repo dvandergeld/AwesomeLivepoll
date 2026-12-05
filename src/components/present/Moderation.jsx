@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, EyeOff, Sparkles, Undo2, CheckCheck, LayoutGrid, List } from 'lucide-react';
+import { Toggle } from '../ui.jsx';
 import { useT } from '../../lib/i18n.jsx';
 import { Segmented } from '../ui.jsx';
 
@@ -22,6 +23,10 @@ export default function Moderation({ slide, results, state, emit }) {
           { value: 'list', icon: List, label: t('editor.dispList') },
         ]} />
       </div>
+      {slide.data.askName && slide.data.askName !== 'off' && (
+        <Toggle label={t('present.showNames')} checked={(state.showNames ?? slide.data.showNames) !== false}
+          onChange={(visible) => emit('open:names', { visible })} />
+      )}
       <div className="mod-tabs" role="tablist">
         {['pending', 'approved', 'hidden'].map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
@@ -37,6 +42,7 @@ export default function Moderation({ slide, results, state, emit }) {
         {list.map((i) => (
           <li key={i.id} className={`mod-item ${state.spotlightId === i.id ? 'spot' : ''}`}>
             <p>{i.text}</p>
+            {i.name && <span className="mod-name">— {i.name}</span>}
             <div className="mod-actions">
               <span className="mod-time">{new Date(i.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>
               {i.status !== 'approved' && (

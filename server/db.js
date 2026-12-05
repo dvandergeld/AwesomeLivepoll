@@ -73,6 +73,12 @@ const migrations = [
   );
   CREATE INDEX responses_slide ON responses(slide_id);
   `,
+  `
+  ALTER TABLE users ADD COLUMN avatar TEXT;
+  ALTER TABLE users ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
+  -- Engels werd de standaardtaal; bestaande gebruikers volgen dat, tenzij een beheerder expliciet een standaardtaal koos.
+  UPDATE users SET locale = 'en' WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'defaultLanguage');
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -92,6 +98,8 @@ export function getSetting(key, fallback) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
   return row ? parseJson(row.value, fallback) : fallback;
 }
+export const defaultLanguage = () => getSetting('defaultLanguage', config.defaultLanguage);
+
 export function setSetting(key, value) {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(key, JSON.stringify(value));

@@ -1,15 +1,19 @@
 services:
   livepoll:
-    image: ${IMAGE:-livepoll:local}
+    image: ${IMAGE:-awesomelivepoll:local}
     build: .
-    container_name: livepoll
+    container_name: awesomelivepoll
     restart: unless-stopped
     ports:
       - "${HOST_PORT:-3000}:3000"
     environment:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      ADMIN_NAME: ${ADMIN_NAME:-Beheerder}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+      # Publiek adres waarop deelnemers de app bereiken (QR-code, deelnamebalk), bijv. https://poll.example.com
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # Standaardtaal voor nieuwe gebruikers en presentaties: en of nl
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
       # Zet deze twee aan wanneer de app achter een HTTPS reverse proxy draait:
       TRUST_PROXY: ${TRUST_PROXY:-loopback}
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}

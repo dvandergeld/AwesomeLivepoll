@@ -40,7 +40,7 @@ export default function Join() {
   return (
     <div className="join-page">
       <div className="join-blob a" /><div className="join-blob b" />
-      <header className="join-header"><Logo name={settings?.appName} /></header>
+      <header className="join-header"><Logo name={settings?.appName} logo={settings?.appLogo} /></header>
       <main className="join-main">
         <form className="join-box" onSubmit={(e) => { e.preventDefault(); join(code); }}>
           <h1>{t('join.title')}</h1>

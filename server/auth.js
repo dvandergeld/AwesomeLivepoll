@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { db, now } from './db.js';
+import { db, now, defaultLanguage } from './db.js';
 import { config } from './config.js';
 import { randomToken, sha256, parseCookies, cookieOptions } from './security.js';
 
@@ -33,7 +33,7 @@ export function userFromCookieHeader(cookieHeader) {
   const token = parseCookies(cookieHeader)[SESSION_COOKIE];
   if (!token) return null;
   const row = db.prepare(`
-    SELECT u.id, u.email, u.name, u.role, u.locale, s.expires_at FROM sessions s
+    SELECT u.id, u.email, u.name, u.role, u.locale, u.avatar, u.job_title, s.expires_at FROM sessions s
     JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).get(sha256(token));
   if (!row || row.expires_at < now()) return null;
   delete row.expires_at;
@@ -56,7 +56,7 @@ export function requireAdmin(req, res, next) {
   next();
 }
 
-export const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, locale: u.locale });
+export const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, locale: u.locale, avatar: u.avatar || null, jobTitle: u.job_title || '' });
 
 export function cleanupSessions() {
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now());
@@ -65,7 +65,7 @@ export function cleanupSessions() {
 export async function ensureInitialAdmin() {
   const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   if (count > 0 || !config.adminEmail || !config.adminPassword) return;
-  db.prepare('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
-    .run(config.adminEmail, config.adminName, await hashPassword(config.adminPassword), 'admin', now());
+  db.prepare('INSERT INTO users (email, name, password_hash, role, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(config.adminEmail, config.adminName, await hashPassword(config.adminPassword), 'admin', defaultLanguage(), now());
   console.log(`[livepoll] Beheerder aangemaakt: ${config.adminEmail}`);
 }

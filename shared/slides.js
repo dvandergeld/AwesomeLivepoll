@@ -13,6 +13,7 @@ export const LIMITS = {
   statements: 8,
   word: 30,
   openText: 500,
+  participantName: 40,
 };
 
 export const rid = () => Math.random().toString(36).slice(2, 10);
@@ -29,7 +30,7 @@ const common = () => ({
   notes: '',
 });
 
-export function defaultSlideData(type, lang = 'nl') {
+export function defaultSlideData(type, lang = 'en') {
   const nl = lang !== 'en';
   switch (type) {
     case 'welcome':
@@ -52,7 +53,8 @@ export function defaultSlideData(type, lang = 'nl') {
     case 'wordcloud':
       return { ...common(), maxWords: 1, maxLength: 25 };
     case 'open':
-      return { ...common(), maxLength: 280, moderation: true, display: 'cards', resultsMode: 'manual' };
+      // askName: 'off' | 'optional' | 'required' — deelnemers kunnen hun naam bij het antwoord zetten
+      return { ...common(), maxLength: 280, moderation: true, display: 'cards', resultsMode: 'manual', askName: 'off', showNames: true };
     case 'scale':
       return {
         ...common(),

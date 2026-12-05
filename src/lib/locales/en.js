@@ -7,7 +7,7 @@ export default {
   nav: { presentations: 'Presentations', themes: 'Themes', settings: 'Settings', account: 'My account', users: 'Users', logout: 'Log out' },
   auth: {
     title: 'Welcome back', intro: 'Log in to manage your presentations and go live.', login: 'Log in',
-    setupTitle: 'Set up LivePoll', setupIntro: 'Create the first administrator account. You will find the setup code in the server logs (docker logs).',
+    setupTitle: 'Set up AwesomeLivepoll', setupIntro: 'Create the first administrator account. You will find the setup code in the server logs (docker logs).',
     setupToken: 'Setup code', setupTokenHint: 'Shown once in the logs on first start.', createAdmin: 'Create account',
     passwordHint: 'At least 10 characters. A sentence works great.', participantLink: 'Joining as a participant? Enter your code here →',
     artTitle: 'Engage your audience, live.', artText: 'Ask questions, let everyone vote with their phone and show the results instantly on the big screen.',
@@ -18,6 +18,7 @@ export default {
     presenterLogin: 'Presenter? Log in here', privacy: 'You participate anonymously. We never ask for your name or email.',
   },
   audience: {
+    yourName: 'Your name', yourNameOptional: 'Your name (optional)', namePlaceholder: 'E.g. Sam',
     waitingTitle: "You're in!", waitingText: 'The presentation will start soon. Keep this page open.',
     lookAtScreen: 'Look at the screen 👀', thanks: 'Thank you!', answerReceived: 'Your answer has been received. Wait for the next question.',
     resultsBelow: 'See the current results below.', change: 'Change answer', closed: 'Voting is closed for this question.',
@@ -50,6 +51,7 @@ export default {
     welcome: 'Welcome screen', welcome_desc: 'With QR code and join code',
   },
   editor: {
+    showPresenter: 'Show presenter on welcome screen', showPresenterHint: 'With name, job title and photo (set under My account).', presenter: 'Presenter', presenterOwner: 'Owner of the presentation', presenterNoPhoto: 'This presenter has no photo yet; initials will be shown.', askName: 'Ask participant name', askNameHint: 'Participants can add their name to their answer.', askNameOff: 'Don\'t ask', askNameOptional: 'Optional', askNameRequired: 'Required', showNames: 'Show names on screen', showNamesHint: 'Off = names are only visible to you while moderating.',
     present: 'Present', theme: 'Theme', settings: 'Settings', share: 'Invite participants', code: 'Code',
     openControl: 'Open presenter console', export: 'Export results (CSV)', reset: 'Clear results',
     resetTitle: 'Clear all results?', resetText: 'All responses for this presentation will be permanently deleted. Useful after a rehearsal.',
@@ -92,6 +94,7 @@ export default {
     newCode: 'New code', newCodeTitle: 'Generate a new code?', newCodeText: 'The current code and QR code will no longer work for new participants.',
   },
   present: {
+    showNames: 'Show names on screen',
     connecting: 'Connecting…', reconnecting: 'Reconnecting…', controls: 'Presentation controls',
     prev: 'Previous slide', next: 'Next slide', timer: 'Timer', startTimer: 'Start timer', pauseTimer: 'Pause timer',
     stopTimer: 'Stop timer', add10: '+10 seconds', showResults: 'Show results', hideResults: 'Hide results',
@@ -109,6 +112,7 @@ export default {
     sc_fullscreen: 'Full screen', sc_help: 'This help',
   },
   settings: {
+    jobTitle: 'Job title or description', jobTitleHint: 'Shown below your name on the welcome screen.', jobTitlePlaceholder: 'E.g. Head of Innovation', photo: 'Profile photo', photoHint: 'Shown on the welcome screen when enabled per presentation. Square works best.', photoUpload: 'Upload photo', appLogo: 'App logo', appLogoHint: 'Replaces the default logo in the admin area, on the login and join screens and as browser icon.', publicUrlEnv: 'Set via the PUBLIC_URL environment variable and therefore locked here.', about: 'About this installation', version: 'Version', commit: 'Commit', localBuild: 'local build', buildDate: 'Built on',
     saved: 'Saved', profile: 'Profile', interfaceLanguage: 'Admin interface language', changePassword: 'Change password',
     currentPassword: 'Current password', newPassword: 'New password', confirmPassword: 'Repeat new password',
     pwMismatch: 'The passwords do not match.', pwChanged: 'Password changed',

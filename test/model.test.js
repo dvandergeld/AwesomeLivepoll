@@ -79,3 +79,24 @@ test('slides herordenen accepteert alleen exact dezelfde set', () => {
   M.reorderSlides(id, [...ids].reverse());
   assert.deepEqual(M.getSlides(id).map((s) => s.id), [...ids].reverse());
 });
+
+test('open vraag: naam volgens instelling (uit / optioneel / verplicht)', () => {
+  const id = M.createPresentation(user, 'Namen');
+  const sid = M.insertSlide(id, 'open', null);
+  const slide = M.getSlide(sid);
+  assert.deepEqual(M.validateResponse(slide, { text: 'Hoi', name: 'Sanne' }), { text: 'Hoi' }, 'uit: naam wordt genegeerd');
+  slide.data.askName = 'optional';
+  assert.deepEqual(M.validateResponse(slide, { text: 'Hoi', name: '  Sanne   de  Vries ' }), { text: 'Hoi', name: 'Sanne de Vries' });
+  assert.deepEqual(M.validateResponse(slide, { text: 'Hoi' }), { text: 'Hoi' });
+  slide.data.askName = 'required';
+  assert.throws(() => M.validateResponse(slide, { text: 'Hoi', name: '  ' }));
+  assert.equal(M.validateResponse(slide, { text: 'Hoi', name: 'x'.repeat(80) }).name.length, 40);
+});
+
+test('presentator op welkomstscherm: alleen als ingeschakeld, valt terug op eigenaar', () => {
+  db.prepare("UPDATE users SET job_title = 'CEO', avatar = '/uploads/abc.png' WHERE id = ?").run(uid);
+  const pres = M.getPresentation(M.createPresentation(user, 'Welkom'));
+  assert.equal(M.getPresenter(pres), null);
+  pres.settings.showPresenter = true;
+  assert.deepEqual(M.getPresenter(pres), { name: 'Test', jobTitle: 'CEO', avatar: '/uploads/abc.png' });
+});

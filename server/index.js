@@ -83,7 +83,7 @@ await ensureInitialAdmin();
 if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) {
   setupState.token = randomToken(9);
   console.log('\n========================================================');
-  console.log(' LivePoll is nog niet ingericht.');
+  console.log(' AwesomeLivepoll is nog niet ingericht / not set up yet.');
   console.log(' Open de app in je browser en gebruik deze setup-code:');
   console.log(`   ${setupState.token}`);
   console.log(' (of zet ADMIN_EMAIL en ADMIN_PASSWORD als omgevingsvariabelen)');

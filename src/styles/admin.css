@@ -226,3 +226,26 @@
 .image-slot { display: flex; align-items: center; gap: 10px; }
 .image-slot img, .image-slot-empty { width: 56px; height: 40px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); display: grid; place-items: center; color: var(--muted); }
 .image-slot label { cursor: pointer; }
+
+/* Logo, avatar en versie */
+.logo-img { width: 34px; height: 34px; object-fit: contain; border-radius: 8px; }
+.logo.small .logo-img { width: 28px; height: 28px; }
+img.avatar { object-fit: cover; background: var(--surface-2); }
+.avatar-field { display: flex; align-items: center; gap: 18px; }
+.avatar-big { position: relative; width: 88px; height: 88px; border-radius: 50%; overflow: hidden; cursor: pointer; flex: none;
+  display: grid; place-items: center; background: linear-gradient(135deg, #6366F1, #EC4899); color: #fff; font-weight: 700; font-size: 28px; }
+.avatar-big img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .15s; }
+.avatar-big:hover .avatar-overlay, .avatar-big:focus-within .avatar-overlay { opacity: 1; }
+.avatar-field-text { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.user-cell { display: flex; align-items: center; gap: 10px; }
+.user-cell > span:last-child { display: flex; flex-direction: column; }
+.user-cell small { font-size: 12.5px; }
+.input-icon { position: relative; }
+.input-icon svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.about h2 { display: flex; align-items: center; gap: 8px; }
+.about-list { margin: 0; display: grid; gap: 10px; }
+.about-list div { display: grid; grid-template-columns: 160px 1fr; align-items: center; }
+.about-list dt { color: var(--muted); font-size: 14px; }
+.about-list dd { margin: 0; font-weight: 600; }
+.version-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--primary-50); color: var(--primary); font-weight: 700; }

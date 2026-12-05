@@ -7,7 +7,7 @@ export default {
   nav: { presentations: 'Presentaties', themes: "Thema's", settings: 'Instellingen', account: 'Mijn account', users: 'Gebruikers', logout: 'Uitloggen' },
   auth: {
     title: 'Welkom terug', intro: 'Log in om je presentaties te beheren en live te gaan.', login: 'Inloggen',
-    setupTitle: 'LivePoll inrichten', setupIntro: 'Maak het eerste beheerdersaccount aan. De setup-code vind je in de serverlogs (docker logs).',
+    setupTitle: 'AwesomeLivepoll inrichten', setupIntro: 'Maak het eerste beheerdersaccount aan. De setup-code vind je in de serverlogs (docker logs).',
     setupToken: 'Setup-code', setupTokenHint: 'Wordt eenmalig getoond in de logs bij de eerste start.', createAdmin: 'Account aanmaken',
     passwordHint: 'Minimaal 10 tekens. Een zin werkt prima.', participantLink: 'Wil je meedoen als deelnemer? Voer hier je code in →',
     artTitle: 'Betrek je publiek, live.', artText: 'Stel vragen, laat iedereen stemmen met de telefoon en toon de resultaten direct op het grote scherm.',
@@ -18,6 +18,7 @@ export default {
     presenterLogin: 'Presentator? Log hier in', privacy: 'Je doet anoniem mee. We vragen geen naam of e-mailadres.',
   },
   audience: {
+    yourName: 'Je naam', yourNameOptional: 'Je naam (optioneel)', namePlaceholder: 'Bijv. Sanne',
     waitingTitle: 'Je bent erbij!', waitingText: 'De presentatie start zo. Houd deze pagina open.',
     lookAtScreen: 'Kijk naar het scherm 👀', thanks: 'Bedankt!', answerReceived: 'Je antwoord is ontvangen. Wacht op de volgende vraag.',
     resultsBelow: 'Bekijk hieronder de tussenstand.', change: 'Antwoord wijzigen', closed: 'Stemmen is gesloten voor deze vraag.',
@@ -50,6 +51,7 @@ export default {
     welcome: 'Welkomstscherm', welcome_desc: 'Met QR-code en deelnamecode',
   },
   editor: {
+    showPresenter: 'Presentator tonen op welkomstscherm', showPresenterHint: 'Met naam, functie en pasfoto (in te stellen bij Mijn account).', presenter: 'Presentator', presenterOwner: 'Eigenaar van de presentatie', presenterNoPhoto: 'Deze presentator heeft nog geen pasfoto; de initialen worden getoond.', askName: 'Naam van deelnemer vragen', askNameHint: 'Deelnemers kunnen hun naam bij hun antwoord zetten.', askNameOff: 'Niet vragen', askNameOptional: 'Optioneel', askNameRequired: 'Verplicht', showNames: 'Namen tonen op het scherm', showNamesHint: 'Uit = namen blijven alleen zichtbaar voor jou bij het modereren.',
     present: 'Presenteren', theme: 'Thema', settings: 'Instellingen', share: 'Deelnemers uitnodigen', code: 'Code',
     openControl: 'Regiescherm openen', export: 'Resultaten exporteren (CSV)', reset: 'Resultaten wissen',
     resetTitle: 'Alle resultaten wissen?', resetText: 'Alle antwoorden van deze presentatie worden definitief verwijderd. Handig na een generale repetitie.',
@@ -92,6 +94,7 @@ export default {
     newCode: 'Nieuwe code', newCodeTitle: 'Nieuwe code genereren?', newCodeText: 'De huidige code en QR-code werken daarna niet meer voor nieuwe deelnemers.',
   },
   present: {
+    showNames: 'Namen tonen op het scherm',
     connecting: 'Verbinden…', reconnecting: 'Verbinding herstellen…', controls: 'Presentatiebediening',
     prev: 'Vorige slide', next: 'Volgende slide', timer: 'Timer', startTimer: 'Timer starten', pauseTimer: 'Timer pauzeren',
     stopTimer: 'Timer stoppen', add10: '+10 seconden', showResults: 'Resultaten tonen', hideResults: 'Resultaten verbergen',
@@ -109,6 +112,7 @@ export default {
     sc_fullscreen: 'Volledig scherm', sc_help: 'Deze hulp',
   },
   settings: {
+    jobTitle: 'Functie of omschrijving', jobTitleHint: 'Wordt onder je naam getoond op het welkomstscherm.', jobTitlePlaceholder: 'Bijv. Directeur Innovatie', photo: 'Pasfoto', photoHint: 'Wordt getoond op het welkomstscherm als je dat per presentatie aanzet. Vierkant werkt het best.', photoUpload: 'Pasfoto uploaden', appLogo: 'Logo van de app', appLogoHint: 'Vervangt het standaardlogo in de beheeromgeving, op het inlog- en deelnamescherm en als browsericoon.', publicUrlEnv: 'Ingesteld via de omgevingsvariabele PUBLIC_URL en daarom hier niet te wijzigen.', about: 'Over deze installatie', version: 'Versie', commit: 'Commit', localBuild: 'lokale build', buildDate: 'Gebouwd op',
     saved: 'Opgeslagen', profile: 'Profiel', interfaceLanguage: 'Taal van de beheeromgeving', changePassword: 'Wachtwoord wijzigen',
     currentPassword: 'Huidig wachtwoord', newPassword: 'Nieuw wachtwoord', confirmPassword: 'Herhaal nieuw wachtwoord',
     pwMismatch: 'De wachtwoorden komen niet overeen.', pwChanged: 'Wachtwoord gewijzigd',

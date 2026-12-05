@@ -155,7 +155,15 @@ export const Spinner = ({ label }) => (
   <div className="spinner-wrap"><Loader2 className="spin" size={28} />{label && <span>{label}</span>}</div>
 );
 
-export function Logo({ name = 'LivePoll', small }) {
+export function Logo({ name = 'AwesomeLivepoll', logo, small }) {
+  if (logo) {
+    return (
+      <span className={`logo ${small ? 'small' : ''}`}>
+        <img src={logo} alt="" className="logo-img" />
+        <span>{name}</span>
+      </span>
+    );
+  }
   return (
     <span className={`logo ${small ? 'small' : ''}`}>
       <svg viewBox="0 0 64 64" aria-hidden><rect width="64" height="64" rx="16" fill="currentColor" /><rect x="14" y="30" width="9" height="20" rx="4.5" fill="#fff" /><rect x="27.5" y="14" width="9" height="36" rx="4.5" fill="#fff" /><rect x="41" y="24" width="9" height="26" rx="4.5" fill="#fff" opacity=".6" /></svg>

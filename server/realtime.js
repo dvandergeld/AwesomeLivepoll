@@ -29,6 +29,7 @@ function freshStateFor(slide) {
     qrVisible: false,
     spotlightId: null,
     openDisplay: null,
+    showNames: null, // null = instelling van de slide volgen
     presenting: false,
   };
 }
@@ -88,7 +89,7 @@ function presenterPayload(pid) {
   const st = getState(pid);
   const current = slides.find((s) => s.id === st.slideId);
   return {
-    presentation: pres,
+    presentation: M.withPresenter(pres),
     theme: M.getTheme(pres.themeId),
     slides,
     state: st,
@@ -102,6 +103,14 @@ function audienceCanSeeResults(pres, slide, st) {
   return Boolean(st.resultsVisible && slide && isQuestion(slide.type) && (pres.settings.audienceSeesResults || slide.data.showResultsOnPhones));
 }
 
+const namesVisible = (slide, st) => (st.showNames ?? slide.data.showNames) !== false;
+/** Resultaten voor deelnemers: bij open vragen zonder namen als die verborgen zijn. */
+function publicResults(slide, st) {
+  const r = M.computeResults(slide);
+  if (r?.type === 'open' && !namesVisible(slide, st)) r.items = r.items.map(({ name, ...rest }) => rest);
+  return r;
+}
+
 const myResponseStmt = () => db.prepare('SELECT value, status FROM responses WHERE slide_id = ? AND participant_id = ?');
 
 function audiencePayloadBase(pid) {
@@ -111,13 +120,13 @@ function audiencePayloadBase(pid) {
   const slide = slides.find((s) => s.id === st.slideId);
   const showResults = audienceCanSeeResults(pres, slide, st);
   return {
-    presentation: { title: pres.title, language: pres.language, reactions: pres.settings.reactions },
+    presentation: { title: pres.title, language: pres.language, reactions: pres.settings.reactions, presenter: M.getPresenter(pres) },
     theme: M.getTheme(pres.themeId),
     slide: publicSlide(slide),
     slideIndex: slides.indexOf(slide),
     slideCount: slides.length,
     state: { votingOpen: st.votingOpen, timerEndsAt: st.timerEndsAt, presenting: st.presenting },
-    results: showResults ? M.computeResults(slide) : null,
+    results: showResults ? publicResults(slide, st) : null,
     correct: showResults && slide.type === 'multiple_choice' ? slide.data.correct : [],
     serverNow: now(),
   };
@@ -153,7 +162,7 @@ function scheduleResults(pid) {
     });
     const pres = M.getPresentation(pid);
     if (audienceCanSeeResults(pres, slide, st)) {
-      io.to(audRoom(pid)).emit('results', { slideId: slide.id, results: M.computeResults(slide) });
+      io.to(audRoom(pid)).emit('results', { slideId: slide.id, results: publicResults(slide, st) });
     }
   }, 300));
 }
@@ -242,6 +251,7 @@ function presenterAction(socket, event, payload = {}) {
       if (payload.status !== 'approved' && st.spotlightId === id) st.spotlightId = null;
       break;
     }
+    case 'open:names': st.showNames = Boolean(payload.visible); break;
     case 'open:approveAll':
       db.prepare("UPDATE responses SET status = 'approved' WHERE slide_id = ? AND status = 'pending'").run(st.slideId);
       break;
@@ -335,7 +345,7 @@ export function initRealtime(httpServer) {
       if (socket.data.display) { presenters.set(pid, (presenters.get(pid) || 0) + 1); setPresenting(pid); }
       socket.emit('state', presenterPayload(pid));
       for (const ev of ['goto', 'next', 'prev', 'timer:start', 'timer:pause', 'timer:stop', 'timer:add', 'voting:set', 'results:set', 'qr:set',
-        'open:display', 'open:spotlight', 'open:status', 'open:approveAll', 'results:resetSlide']) {
+        'open:display', 'open:spotlight', 'open:status', 'open:approveAll', 'open:names', 'results:resetSlide']) {
         socket.on(ev, (payload) => { try { presenterAction(socket, ev, payload || {}); } catch (e) { console.error(e); } });
       }
       socket.on('disconnect', () => {
@@ -366,6 +376,12 @@ export const live = {
   presentationChanged(pid) { if (isLoaded(pid)) broadcast(pid); },
   slideChanged(pid, slideId) { if (isLoaded(pid) && states.get(pid).slideId === slideId) broadcast(pid); else if (isLoaded(pid)) io?.to(presRoom(pid)).emit('state', presenterPayload(pid)); },
   resultsReset(pid) { if (isLoaded(pid)) { states.get(pid).spotlightId = null; broadcast(pid); } },
+  userChanged(userId) {
+    for (const pid of states.keys()) {
+      const p = M.getPresentation(pid);
+      if (p && (p.ownerId === userId || p.settings.presenterId === userId)) broadcast(pid);
+    }
+  },
   themeChanged(themeId) {
     for (const pid of states.keys()) if (M.getPresentation(pid)?.themeId === themeId) broadcast(pid);
   },

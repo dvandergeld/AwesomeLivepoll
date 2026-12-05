@@ -167,3 +167,23 @@
   12% { opacity: 1; transform: translate(calc(var(--drift) * .15), -10vh) scale(1.1); }
   100% { transform: translate(var(--drift), -85vh) scale(1); opacity: 0; }
 }
+
+/* Presentator op welkomstscherm */
+.presenter-card { display: inline-flex; align-items: center; gap: 22px; margin-top: 44px; padding: 14px 30px 14px 14px; border-radius: 999px; background: var(--t-surface); border: 1px solid var(--t-line); }
+.presenter-photo { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; flex: none; border: 4px solid var(--t-bg); box-shadow: 0 0 0 3px var(--t-accent); }
+.presenter-photo.initials { display: grid; place-items: center; background: var(--t-accent); color: var(--t-on-accent); font-size: 38px; font-weight: 800; }
+.presenter-text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.presenter-text strong { font-size: 34px; font-weight: 750; line-height: 1.15; }
+.presenter-text span { font-size: 24px; color: var(--t-muted); }
+.sv-welcome.no-qr .presenter-card { margin-left: auto; margin-right: auto; }
+.presenter-card.compact { margin-top: 6px; gap: 12px; padding: 8px 16px 8px 8px; font-family: var(--t-font); }
+.presenter-card.compact .presenter-photo { width: 52px; height: 52px; border-width: 2px; box-shadow: 0 0 0 2px var(--t-accent); }
+.presenter-card.compact .presenter-photo.initials { font-size: 19px; }
+.presenter-card.compact .presenter-text strong { font-size: 16px; }
+.presenter-card.compact .presenter-text span { font-size: 13px; }
+
+/* Namen bij open antwoorden */
+.ow-name { display: block; margin-top: 10px; font-size: .62em; font-weight: 650; color: var(--t-accent); }
+.ow-name.big { font-size: 30px; margin-top: 0; }
+.ow-list li .ow-name { display: inline; margin: 0 0 0 14px; }
+.ow-list li .ow-name::before { content: '— '; }

@@ -252,6 +252,16 @@ export default function Inspector({ slide, theme, onChange, onChangeType }) {
             ]} />
           </Field>
           <Toggle label={t('editor.moderation')} hint={t('editor.moderationHint')} checked={d.moderation} onChange={(moderation) => set({ moderation })} />
+          <Field label={t('editor.askName')} hint={t('editor.askNameHint')}>
+            <Segmented value={d.askName || 'off'} onChange={(askName) => set({ askName })} options={[
+              { value: 'off', label: t('editor.askNameOff') },
+              { value: 'optional', label: t('editor.askNameOptional') },
+              { value: 'required', label: t('editor.askNameRequired') },
+            ]} />
+          </Field>
+          {d.askName && d.askName !== 'off' && (
+            <Toggle label={t('editor.showNames')} hint={t('editor.showNamesHint')} checked={d.showNames !== false} onChange={(showNames) => set({ showNames })} />
+          )}
           <Field label={t('editor.maxChars')}>
             <input className="input" type="number" min={10} max={LIMITS.openText} value={d.maxLength} onChange={(e) => set({ maxLength: Math.max(10, Math.min(LIMITS.openText, Number(e.target.value) || 10)) })} />
           </Field>

@@ -14,4 +14,10 @@ export const config = {
   sessionDays: Number(env.SESSION_DAYS || 14),
   maxUploadMb: Number(env.MAX_UPLOAD_MB || 8),
   isProd: env.NODE_ENV === 'production',
+  // Publiek adres van de app (voor QR-code en deelnamebalk), bijv. https://poll.example.com
+  publicUrl: (env.PUBLIC_URL || '').trim().replace(/\/+$/, ''),
+  defaultLanguage: env.DEFAULT_LANGUAGE === 'nl' ? 'nl' : 'en',
+  appVersion: env.APP_VERSION || '',
+  gitSha: env.GIT_SHA || '',
+  buildDate: env.BUILD_DATE || '',
 };

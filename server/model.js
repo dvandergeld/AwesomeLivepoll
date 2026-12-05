@@ -3,7 +3,7 @@ import { db, now, parseJson } from './db.js';
 import { randomId, randomDigits } from './security.js';
 import { BUILTIN_THEMES, DEFAULT_THEME_ID, FONTS } from '../shared/themes.js';
 import { SLIDE_TYPES, LIMITS, defaultSlideData, isQuestion } from '../shared/slides.js';
-import { getSetting } from './db.js';
+import { getSetting, defaultLanguage } from './db.js';
 
 /* ---------- Validatie ---------- */
 const uploadUrl = z.string().regex(/^\/uploads\/[a-z0-9]+\.(png|jpe?g|gif|webp)$/);
@@ -41,6 +41,8 @@ const schemas = {
     maxLength: z.number().int().min(10).max(LIMITS.openText),
     moderation: z.boolean(),
     display: z.enum(['cards', 'spotlight', 'list']),
+    askName: z.enum(['off', 'optional', 'required']),
+    showNames: z.boolean(),
   }),
   scale: z.object({
     ...common,
@@ -78,8 +80,21 @@ export const presentationSettingsSchema = z.object({
   audienceSeesResults: z.boolean(),
   showJoinBar: z.boolean(),
   progressBar: z.boolean(),
+  showPresenter: z.boolean(),
+  presenterId: z.number().int().positive().nullable(),
 });
-export const DEFAULT_PRES_SETTINGS = { reactions: true, audienceSeesResults: false, showJoinBar: true, progressBar: true };
+export const DEFAULT_PRES_SETTINGS = {
+  reactions: true, audienceSeesResults: false, showJoinBar: true, progressBar: true, showPresenter: false, presenterId: null,
+};
+
+/** Presentatorprofiel voor het welkomstscherm, of null als dat uit staat. */
+export function getPresenter(pres) {
+  if (!pres?.settings.showPresenter) return null;
+  const pick = (id) => id && db.prepare('SELECT name, job_title, avatar FROM users WHERE id = ?').get(id);
+  const u = pick(pres.settings.presenterId) || pick(pres.ownerId);
+  return u ? { name: u.name, jobTitle: u.job_title || '', avatar: u.avatar || null } : null;
+}
+export const withPresenter = (pres) => pres && { ...pres, presenter: getPresenter(pres) };
 
 /* ---------- Thema's ---------- */
 export function listThemes() {
@@ -138,7 +153,7 @@ export function uniqueJoinCode() {
 
 export function createPresentation(user, title) {
   const id = randomId(12);
-  const lang = getSetting('defaultLanguage', 'nl');
+  const lang = defaultLanguage();
   const theme = getSetting('defaultThemeId', DEFAULT_THEME_ID);
   db.transaction(() => {
     db.prepare(`INSERT INTO presentations (id, owner_id, title, theme_id, language, settings, join_code, created_at, updated_at)
@@ -158,7 +173,7 @@ export const getSlides = (pid) =>
   db.prepare('SELECT * FROM slides WHERE presentation_id = ? ORDER BY position').all(pid).map(rowToSlide);
 export const getSlide = (id) => rowToSlide(db.prepare('SELECT * FROM slides WHERE id = ?').get(id));
 
-export function insertSlide(pid, type, afterId, lang = 'nl', data = null) {
+export function insertSlide(pid, type, afterId, lang = 'en', data = null) {
   if (!SLIDE_TYPES.includes(type)) throw new Error('invalid_type');
   const slides = getSlides(pid);
   let index = slides.length;
@@ -227,7 +242,10 @@ export function validateResponse(slide, value) {
     case 'open': {
       const t = typeof value.text === 'string' ? value.text.trim().replace(/\u0000/g, '') : '';
       if (!t || t.length > d.maxLength) throw new Error('invalid');
-      return { text: t };
+      const askName = d.askName || 'off';
+      const name = askName !== 'off' && typeof value.name === 'string' ? value.name.trim().replace(/\s+/g, ' ').slice(0, LIMITS.participantName) : '';
+      if (askName === 'required' && !name) throw new Error('invalid');
+      return name ? { text: t, name } : { text: t };
     }
     case 'scale': {
       const ratings = {};
@@ -276,7 +294,10 @@ export function computeResults(slide, { includeAll = false } = {}) {
     case 'open': {
       const items = rows
         .filter((r) => includeAll || r.status === 'approved')
-        .map((r) => ({ id: r.id, text: parseJson(r.value, {}).text || '', status: r.status, at: r.created_at }));
+        .map((r) => {
+          const v = parseJson(r.value, {});
+          return { id: r.id, text: v.text || '', name: v.name || '', status: r.status, at: r.created_at };
+        });
       return { type: slide.type, total, items, pending: rows.filter((r) => r.status === 'pending').length };
     }
     case 'scale': {

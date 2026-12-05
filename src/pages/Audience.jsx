@@ -5,7 +5,11 @@ import { Check, Clock, WifiOff, Eye, Lock, Pencil, Send } from 'lucide-react';
 import { themeVars, chartColor } from '../lib/theme.js';
 import { makeT } from '../lib/i18n.jsx';
 import { useCountdown } from '../lib/hooks.js';
-import { isQuestion, REACTIONS } from '../../shared/slides.js';
+import { isQuestion, REACTIONS, LIMITS } from '../../shared/slides.js';
+import PresenterCard from '../components/stage/PresenterCard.jsx';
+
+const NAME_KEY = 'awesomelivepoll:name';
+const savedName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } };
 
 function TimerPill({ endsAt, offset }) {
   const left = useCountdown(endsAt, offset);
@@ -61,13 +65,25 @@ function WordInput({ slide, draft, setDraft, t }) {
 
 function OpenInput({ slide, draft, setDraft, t }) {
   const max = slide.data.maxLength;
+  const askName = slide.data.askName || 'off';
   const text = draft?.text || '';
+  const name = draft?.name ?? (askName !== 'off' ? savedName() : '');
+  const set = (patch) => setDraft({ text, name, ...patch });
   return (
-    <div className="aud-field">
-      <textarea className="aud-input aud-textarea" rows={5} value={text} maxLength={max} placeholder={t('audience.typeAnswer')}
-        onChange={(e) => setDraft({ text: e.target.value })} />
-      <span className="aud-counter">{max - text.length}</span>
-    </div>
+    <>
+      <div className="aud-field">
+        <textarea className="aud-input aud-textarea" rows={5} value={text} maxLength={max} placeholder={t('audience.typeAnswer')}
+          onChange={(e) => set({ text: e.target.value })} />
+        <span className="aud-counter">{max - text.length}</span>
+      </div>
+      {askName !== 'off' && (
+        <label className="aud-name">
+          <span>{askName === 'required' ? t('audience.yourName') : t('audience.yourNameOptional')}</span>
+          <input className="aud-input" value={name} maxLength={LIMITS.participantName} autoComplete="name" autoCapitalize="words"
+            placeholder={t('audience.namePlaceholder')} onChange={(e) => set({ name: e.target.value })} />
+        </label>
+      )}
+    </>
   );
 }
 
@@ -97,7 +113,7 @@ function isComplete(slide, draft) {
   switch (slide.type) {
     case 'multiple_choice': return draft.choices?.length > 0;
     case 'wordcloud': return draft.words?.some((w) => w.trim());
-    case 'open': return draft.text?.trim().length > 0;
+    case 'open': return draft.text?.trim().length > 0 && (slide.data.askName !== 'required' || (draft.name ?? savedName()).trim().length > 0);
     case 'scale': return Object.keys(draft.ratings || {}).length === slide.data.statements.length;
     default: return false;
   }
@@ -105,6 +121,12 @@ function isComplete(slide, draft) {
 
 function cleanDraft(slide, draft) {
   if (slide.type === 'wordcloud') return { words: draft.words.map((w) => w.trim()).filter(Boolean) };
+  if (slide.type === 'open') {
+    if ((slide.data.askName || 'off') === 'off') return { text: draft.text };
+    const name = (draft.name ?? savedName()).trim();
+    try { localStorage.setItem(NAME_KEY, name); } catch { /* privémodus */ }
+    return name ? { text: draft.text, name } : { text: draft.text };
+  }
   return draft;
 }
 
@@ -132,7 +154,7 @@ function PhoneResults({ slide, results, correct, theme }) {
     return <div className="aud-chips">{results.words.slice(0, 15).map((w, i) => <span key={w.word} style={{ color: chartColor(theme, i) }}>{w.word} <small>{w.count}</small></span>)}</div>;
   }
   if (slide.type === 'open') {
-    return <ul className="aud-open-list">{results.items.slice(-10).reverse().map((i) => <li key={i.id}>{i.text}</li>)}</ul>;
+    return <ul className="aud-open-list">{results.items.slice(-10).reverse().map((i) => <li key={i.id}>{i.text}{i.name && <small> — {i.name}</small>}</li>)}</ul>;
   }
   if (slide.type === 'scale') {
     return (
@@ -243,6 +265,7 @@ export default function Audience() {
         <div className="aud-eye"><Eye size={34} /></div>
         {slide?.data?.title && <h2>{slide.data.title}</h2>}
         <p>{t('audience.lookAtScreen')}</p>
+        {slide?.type === 'welcome' && data.presentation.presenter && <PresenterCard presenter={data.presentation.presenter} compact />}
       </div>
     );
   } else if (answered) {

@@ -5,7 +5,6 @@ import { I18nContext, makeT } from './i18n.jsx';
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
-const browserLang = () => (navigator.language?.toLowerCase().startsWith('nl') ? 'nl' : 'en');
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(undefined); // undefined = laden
@@ -19,8 +18,12 @@ export function AppProvider({ children }) {
   useEffect(() => { refresh(); }, [refresh]);
 
   useEffect(() => { if (settings?.appName) document.title = settings.appName; }, [settings?.appName]);
+  useEffect(() => {
+    const link = document.querySelector('link[rel="icon"]');
+    if (link) link.href = settings?.appLogo || '/favicon.svg';
+  }, [settings?.appLogo]);
 
-  const lang = user?.locale || settings?.defaultLanguage || browserLang();
+  const lang = user?.locale || settings?.defaultLanguage || 'en';
   const i18n = useMemo(() => ({ lang, t: makeT(lang) }), [lang]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 

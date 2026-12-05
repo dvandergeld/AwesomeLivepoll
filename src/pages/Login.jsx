@@ -62,7 +62,7 @@ export default function Login({ setup = false }) {
   return (
     <div className="auth">
       <div className="auth-panel">
-        <Logo name={settings?.appName} />
+        <Logo name={settings?.appName} logo={settings?.appLogo} />
         <form className="auth-form" onSubmit={submit}>
           <h1>{setup ? t('auth.setupTitle') : t('auth.title')}</h1>
           <p className="muted">{setup ? t('auth.setupIntro') : t('auth.intro')}</p>

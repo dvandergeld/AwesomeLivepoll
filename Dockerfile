@@ -12,9 +12,16 @@ RUN npm run build && npm prune --omit=dev
 
 # ---------- Runtime ----------
 FROM node:22-bookworm-slim
+# Versie-informatie (wordt door GitHub Actions meegegeven en getoond bij Instellingen → Over)
+ARG APP_VERSION=""
+ARG GIT_SHA=""
+ARG BUILD_DATE=""
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    APP_VERSION=$APP_VERSION \
+    GIT_SHA=$GIT_SHA \
+    BUILD_DATE=$BUILD_DATE
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

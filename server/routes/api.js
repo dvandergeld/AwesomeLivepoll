@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { db, now, getSetting, setSetting, parseJson } from '../db.js';
+import { db, now, getSetting, setSetting, parseJson, defaultLanguage } from '../db.js';
+import { versionInfo } from '../version.js';
 import { config } from '../config.js';
 import { randomId, randomToken, sha256, parseCookies, cookieOptions, audienceCookie } from '../security.js';
 import {
@@ -39,6 +40,7 @@ const password = z.string().min(10).max(200);
 const email = z.string().trim().email().max(200);
 const name = z.string().trim().min(1).max(80);
 const locale = z.enum(['nl', 'en']);
+const uploadUrl = z.string().regex(/^\/uploads\/[a-z0-9]+\.(png|jpe?g|gif|webp)$/);
 
 /* ---------- Setup (eerste beheerder) ---------- */
 export const setupState = { token: null };
@@ -49,8 +51,8 @@ api.post('/setup', setupLimiter, h(async (req, res) => {
   if (userCount() > 0) return res.status(409).json({ error: 'already_setup' });
   const body = z.object({ token: z.string(), name, email, password }).parse(req.body);
   if (!setupState.token || sha256(body.token.trim()) !== sha256(setupState.token)) return res.status(403).json({ error: 'bad_token' });
-  const info = db.prepare('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
-    .run(body.email, body.name, await hashPassword(body.password), 'admin', now());
+  const info = db.prepare('INSERT INTO users (email, name, password_hash, role, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(body.email, body.name, await hashPassword(body.password), 'admin', defaultLanguage(), now());
   setupState.token = null;
   createSession(req, res, info.lastInsertRowid);
   res.json({ ok: true });
@@ -68,9 +70,15 @@ api.post('/auth/logout', (req, res) => { destroySession(req, res); res.json({ ok
 api.get('/auth/me', (req, res) => res.json({ user: req.user ? publicUser(req.user) : null }));
 
 api.patch('/me', requireAuth, h(async (req, res) => {
-  const body = z.object({ name: name.optional(), locale: locale.optional() }).parse(req.body);
+  const body = z.object({
+    name: name.optional(), locale: locale.optional(),
+    jobTitle: z.string().trim().max(80).optional(), avatar: uploadUrl.nullable().optional(),
+  }).parse(req.body);
   if (body.name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(body.name, req.user.id);
   if (body.locale) db.prepare('UPDATE users SET locale = ? WHERE id = ?').run(body.locale, req.user.id);
+  if (body.jobTitle !== undefined) db.prepare('UPDATE users SET job_title = ? WHERE id = ?').run(body.jobTitle, req.user.id);
+  if (body.avatar !== undefined) db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(body.avatar, req.user.id);
+  if (body.jobTitle !== undefined || body.avatar !== undefined || body.name) live.userChanged(req.user.id);
   res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) });
 }));
 
@@ -87,13 +95,17 @@ api.post('/me/password', requireAuth, loginLimiter, h(async (req, res) => {
 
 /* ---------- Gebruikersbeheer (admin) ---------- */
 api.get('/users', requireAdmin, (_req, res) => {
-  res.json({ users: db.prepare('SELECT id, email, name, role, locale, created_at AS createdAt FROM users ORDER BY created_at').all() });
+  res.json({ users: db.prepare('SELECT id, email, name, role, locale, avatar, job_title AS jobTitle, created_at AS createdAt FROM users ORDER BY created_at').all() });
+});
+// Lijst van mogelijke presentatoren (voor het welkomstscherm), voor alle ingelogde gebruikers.
+api.get('/presenters', requireAuth, (_req, res) => {
+  res.json({ presenters: db.prepare('SELECT id, name, avatar, job_title AS jobTitle FROM users ORDER BY name').all() });
 });
 api.post('/users', requireAdmin, h(async (req, res) => {
   const body = z.object({ email, name, role: z.enum(['admin', 'presenter']), password }).parse(req.body);
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(body.email)) return res.status(409).json({ error: 'email_taken' });
   db.prepare('INSERT INTO users (email, name, password_hash, role, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(body.email, body.name, await hashPassword(body.password), body.role, getSetting('defaultLanguage', 'nl'), now());
+    .run(body.email, body.name, await hashPassword(body.password), body.role, defaultLanguage(), now());
   res.json({ ok: true });
 }));
 api.patch('/users/:id', requireAdmin, h(async (req, res) => {
@@ -119,21 +131,26 @@ api.delete('/users/:id', requireAdmin, (req, res) => {
 
 /* ---------- Instellingen ---------- */
 const publicSettings = () => ({
-  appName: getSetting('appName', 'LivePoll'),
-  defaultLanguage: getSetting('defaultLanguage', 'nl'),
+  appName: getSetting('appName', 'AwesomeLivepoll'),
+  appLogo: getSetting('appLogo', null),
+  defaultLanguage: defaultLanguage(),
   defaultThemeId: getSetting('defaultThemeId', DEFAULT_THEME_ID),
-  publicUrl: getSetting('publicUrl', ''),
+  // PUBLIC_URL uit de omgeving gaat voor; dan is het veld in de beheeromgeving vergrendeld.
+  publicUrl: config.publicUrl || getSetting('publicUrl', ''),
+  publicUrlFromEnv: Boolean(config.publicUrl),
 });
-api.get('/settings', (_req, res) => res.json(publicSettings()));
+api.get('/settings', (req, res) => res.json({ ...publicSettings(), ...(req.user ? { version: versionInfo } : {}) }));
 api.patch('/settings', requireAdmin, h(async (req, res) => {
   const body = z.object({
     appName: z.string().trim().min(1).max(40).optional(),
+    appLogo: uploadUrl.nullable().optional(),
     defaultLanguage: locale.optional(),
     defaultThemeId: z.string().max(40).optional(),
     publicUrl: z.union([z.literal(''), z.string().url().max(200).refine((u) => /^https?:\/\//.test(u))]).optional(),
   }).parse(req.body);
+  if (config.publicUrl) delete body.publicUrl;
   for (const [k, v] of Object.entries(body)) setSetting(k, k === 'publicUrl' ? v.replace(/\/+$/, '') : v);
-  res.json(publicSettings());
+  res.json({ ...publicSettings(), version: versionInfo });
 }));
 
 /* ---------- Thema's ---------- */
@@ -206,7 +223,7 @@ api.post('/presentations', requireAuth, h(async (req, res) => {
 }));
 api.get('/presentations/:id', requireAuth, (req, res) => {
   const pres = loadPres(req, res); if (!pres) return;
-  res.json({ presentation: pres, slides: M.getSlides(pres.id), theme: M.getTheme(pres.themeId) });
+  res.json({ presentation: M.withPresenter(pres), slides: M.getSlides(pres.id), theme: M.getTheme(pres.themeId) });
 });
 api.patch('/presentations/:id', requireAuth, h(async (req, res) => {
   const pres = loadPres(req, res); if (!pres) return;
@@ -221,7 +238,8 @@ api.patch('/presentations/:id', requireAuth, h(async (req, res) => {
     settings = ?, updated_at = ? WHERE id = ?`).run(body.title ?? null, body.themeId ?? null, body.language ?? null,
     JSON.stringify({ ...pres.settings, ...(body.settings || {}) }), now(), pres.id);
   live.presentationChanged(pres.id);
-  res.json({ presentation: M.getPresentation(pres.id), theme: M.getTheme(M.getPresentation(pres.id).themeId) });
+  const updated = M.getPresentation(pres.id);
+  res.json({ presentation: M.withPresenter(updated), theme: M.getTheme(updated.themeId) });
 }));
 api.delete('/presentations/:id', requireAuth, (req, res) => {
   const pres = loadPres(req, res); if (!pres) return;
@@ -321,7 +339,7 @@ api.get('/presentations/:id/export.csv', requireAuth, (req, res) => {
       let answer = '';
       if (s.type === 'multiple_choice') answer = (v.choices || []).map((c) => s.data.options.find((o) => o.id === c)?.label || c).join(' | ');
       else if (s.type === 'wordcloud') answer = (v.words || []).join(' | ');
-      else if (s.type === 'open') answer = v.text;
+      else if (s.type === 'open') answer = v.name ? `${v.text} — ${v.name}` : v.text;
       else if (s.type === 'scale') answer = s.data.statements.map((st) => `${st.label}: ${v.ratings?.[st.id] ?? '-'}`).join(' | ');
       lines.push([i + 1, s.type, s.data.title, r.participant_id, answer, r.status, new Date(r.created_at).toISOString()].map(esc).join(','));
     }

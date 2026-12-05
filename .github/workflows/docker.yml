@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  # Repository-variabele DOCKERHUB_REPO (bijv. "gebruikersnaam/livepoll") of standaard <DOCKERHUB_USERNAME>/livepoll.
-  IMAGE: ${{ vars.DOCKERHUB_REPO || format('{0}/livepoll', secrets.DOCKERHUB_USERNAME) }}
+  # Repository-variabele DOCKERHUB_REPO (bijv. "gebruikersnaam/awesomelivepoll") of standaard <DOCKERHUB_USERNAME>/awesomelivepoll.
+  IMAGE: ${{ vars.DOCKERHUB_REPO || format('{0}/awesomelivepoll', secrets.DOCKERHUB_USERNAME) }}
 
 jobs:
   test:
@@ -62,5 +62,9 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp || github.event.repository.updated_at }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

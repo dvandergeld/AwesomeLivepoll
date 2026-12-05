@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
-import { User, SlidersHorizontal, Palette, Users, Plus, Trash2, Copy, Pencil, ImagePlus, ShieldCheck, KeyRound } from 'lucide-react';
+import { User, SlidersHorizontal, Palette, Users, Plus, Trash2, Copy, Pencil, ImagePlus, ShieldCheck, KeyRound, Camera, Lock, Info } from 'lucide-react';
 import { api, uploadImage } from '../lib/api.js';
 import { useT, LANGUAGES } from '../lib/i18n.jsx';
 import { useApp } from '../lib/app.jsx';
@@ -21,6 +21,7 @@ function Account() {
   const { user, setUser } = useApp();
   const toast = useToast();
   const [name, setName] = useState(user.name);
+  const [jobTitle, setJobTitle] = useState(user.jobTitle || '');
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [busy, setBusy] = useState(false);
 
@@ -39,8 +40,13 @@ function Account() {
       <section className="card">
         <h2>{t('settings.profile')}</h2>
         <div className="stack">
+          <AvatarField user={user} onChange={(avatar) => saveProfile({ avatar })} />
           <Field label={t('common.name')}>
             <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== user.name && saveProfile({ name: name.trim() })} />
+          </Field>
+          <Field label={t('settings.jobTitle')} hint={t('settings.jobTitleHint')}>
+            <input className="input" value={jobTitle} maxLength={80} placeholder={t('settings.jobTitlePlaceholder')} onChange={(e) => setJobTitle(e.target.value)}
+              onBlur={() => jobTitle !== (user.jobTitle || '') && saveProfile({ jobTitle: jobTitle.trim() })} />
           </Field>
           <Field label={t('common.email')}><input className="input" value={user.email} disabled /></Field>
           <Field label={t('settings.interfaceLanguage')}>
@@ -79,6 +85,9 @@ function General() {
       <Field label={t('settings.appName')} hint={t('settings.appNameHint')}>
         <input className="input" value={form.appName} maxLength={40} onChange={(e) => setForm({ ...form, appName: e.target.value })} required />
       </Field>
+      <Field label={t('settings.appLogo')} hint={t('settings.appLogoHint')}>
+        <ImageSlot value={form.appLogo} onChange={(appLogo) => setForm({ ...form, appLogo })} label={t('common.upload')} />
+      </Field>
       <Field label={t('settings.defaultLanguage')} hint={t('settings.defaultLanguageHint')}>
         <select className="input" value={form.defaultLanguage} onChange={(e) => setForm({ ...form, defaultLanguage: e.target.value })}>
           {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
@@ -89,11 +98,57 @@ function General() {
           {themes.map((th) => <option key={th.id} value={th.id}>{th.name}</option>)}
         </select>
       </Field>
-      <Field label={t('settings.publicUrl')} hint={t('settings.publicUrlHint')}>
-        <input className="input" type="url" placeholder="https://poll.example.com" value={form.publicUrl} onChange={(e) => setForm({ ...form, publicUrl: e.target.value })} />
+      <Field label={t('settings.publicUrl')} hint={form.publicUrlFromEnv ? t('settings.publicUrlEnv') : t('settings.publicUrlHint')}>
+        <div className="input-icon">
+          <input className="input" type="url" placeholder="https://poll.example.com" value={form.publicUrl || ''} disabled={form.publicUrlFromEnv}
+            onChange={(e) => setForm({ ...form, publicUrl: e.target.value })} />
+          {form.publicUrlFromEnv && <Lock size={16} />}
+        </div>
       </Field>
       <div><Button type="submit" variant="primary">{t('common.save')}</Button></div>
     </form>
+  );
+}
+
+function About() {
+  const { t, lang } = useT();
+  const { settings } = useApp();
+  const v = settings?.version;
+  if (!v) return null;
+  return (
+    <section className="card about">
+      <h2><Info size={18} /> {t('settings.about')}</h2>
+      <dl className="about-list">
+        <div><dt>{t('settings.version')}</dt><dd><span className="version-pill">v{v.version}</span></dd></div>
+        <div><dt>{t('settings.commit')}</dt><dd className="mono">{v.commit || t('settings.localBuild')}</dd></div>
+        {v.buildDate && <div><dt>{t('settings.buildDate')}</dt><dd>{new Date(v.buildDate).toLocaleString(lang)}</dd></div>}
+        <div><dt>Node.js</dt><dd className="mono">{v.node}</dd></div>
+      </dl>
+    </section>
+  );
+}
+
+function AvatarField({ user, onChange }) {
+  const { t } = useT();
+  const toast = useToast();
+  const initials = user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  const pick = async (file) => {
+    if (!file) return;
+    try { onChange((await uploadImage(file)).url); } catch (e) { toast(errorText(t, e), 'error'); }
+  };
+  return (
+    <div className="avatar-field">
+      <label className="avatar-big" title={t('settings.photoUpload')}>
+        {user.avatar ? <img src={user.avatar} alt="" /> : <span>{initials}</span>}
+        <span className="avatar-overlay"><Camera size={20} /></span>
+        <input type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" onChange={(e) => pick(e.target.files[0])} />
+      </label>
+      <div className="avatar-field-text">
+        <strong>{t('settings.photo')}</strong>
+        <span className="muted small">{t('settings.photoHint')}</span>
+        {user.avatar && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>{t('common.remove')}</button>}
+      </div>
+    </div>
   );
 }
 
@@ -289,7 +344,12 @@ function UsersAdmin() {
         <tbody>
           {users.map((u) => (
             <tr key={u.id}>
-              <td><strong>{u.name}</strong>{u.id === user.id && <span className="badge soft">{t('settings.you')}</span>}</td>
+              <td>
+                <span className="user-cell">
+                  {u.avatar ? <img className="avatar" src={u.avatar} alt="" /> : <span className="avatar">{u.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</span>}
+                  <span><strong>{u.name}</strong>{u.id === user.id && <span className="badge soft">{t('settings.you')}</span>}{u.jobTitle && <small className="muted">{u.jobTitle}</small>}</span>
+                </span>
+              </td>
               <td className="muted">{u.email}</td>
               <td>
                 <select className="input input-sm" value={u.role} disabled={u.id === user.id} onChange={(e) => setRole(u, e.target.value)}>
@@ -353,8 +413,8 @@ export default function Settings() {
           ))}
         </nav>
         <div className="settings-content">
-          {active === 'account' && <Account />}
-          {active === 'general' && <General />}
+          {active === 'account' && <div className="settings-cards"><Account />{user.role !== 'admin' && <About />}</div>}
+          {active === 'general' && <div className="settings-cards"><General /><About /></div>}
           {active === 'themes' && <Themes />}
           {active === 'users' && <UsersAdmin />}
         </div>
