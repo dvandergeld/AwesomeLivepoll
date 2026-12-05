@@ -31,7 +31,7 @@ docker run -d --name livepoll -p 3000:3000 -v livepoll-data:/data \
 
 Open daarna http://localhost:3000/login. Zonder `ADMIN_EMAIL`/`ADMIN_PASSWORD` toont de app bij de eerste start een **setup-code** in de logs (`docker logs livepoll`). Daarmee maak je via `/setup` het eerste beheerdersaccount aan.
 
-Of met Docker Compose: kopieer `.env.example` naar `.env`, pas het aan en start met `docker compose up -d`.
+Of met Docker Compose: kopieer `.env.example` naar `.env`, pas het aan en start met `docker compose up -d --build`. Is poort 3000 al bezet, zet dan bijvoorbeeld `HOST_PORT=3010` in `.env`.
 
 ### Omgevingsvariabelen
 
