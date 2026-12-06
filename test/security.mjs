@@ -41,6 +41,18 @@ const sock = (auth, cookie, origin = B) => new Promise((resolve) => {
   s.on('connect_error', (e) => { clearTimeout(t); resolve({ s, err: e.message }); });
 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Eerste login met een tijdelijk wachtwoord: alles behalve wachtwoord wijzigen is geblokkeerd.
+async function firstLogin(email, temp, next) {
+  const l = await login(email, temp);
+  const me = await (await req('/api/auth/me', { cookie: l.cookie })).json();
+  const blocked = (await req('/api/presentations', { cookie: l.cookie })).status === 403;
+  const same = (await req('/api/me/password', { cookie: l.cookie, method: 'POST', body: { current: temp, next: temp } })).status === 400;
+  const r = await req('/api/me/password', { cookie: l.cookie, method: 'POST', body: { current: temp, next } });
+  const cookie = cookieOf(r);
+  const open = (await req('/api/presentations', { cookie })).status === 200;
+  const oldDead = (await req('/api/auth/me', { cookie: l.cookie }).then((x) => x.json())).user === null;
+  return { r: l.r, raw: l.raw, cookie, enforced: me.user?.mustChangePassword === true && blocked && same && r.status === 200 && open && oldDead };
+}
 
 // --- Headers ---
 {
@@ -58,8 +70,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 check('API zonder login geeft 401', (await req('/api/presentations')).status === 401);
 check('Gebruikerslijst zonder login geeft 401', (await req('/api/users')).status === 401);
 check('Setup is dicht zodra er gebruikers zijn', (await req('/api/setup', { method: 'POST', body: { token: 'x', name: 'x', email: 'x@x.nl', password: 'xxxxxxxxxxxx' } })).status === 409);
-const admin = await login('admin@example.com', 'supergeheim123');
+const admin = await firstLogin('admin@example.com', 'supergeheim123', 'nieuwBeheer123');
 check('Inloggen beheerder', admin.r.status === 200);
+check('Wachtwoord uit .env moet bij eerste login gewijzigd worden', admin.enforced);
 check('Sessiecookie HttpOnly en SameSite=Lax', /HttpOnly/i.test(admin.raw) && /SameSite=Lax/i.test(admin.raw));
 check('Fout wachtwoord geeft 401 zonder te verraden of e-mail bestaat',
   (await login('admin@example.com', 'fout')).r.status === 401 && (await login('bestaatniet@example.com', 'fout')).r.status === 401);
@@ -72,8 +85,13 @@ check('Body groter dan 200 kB geweigerd', (await req('/api/presentations', { coo
 // --- Twee presentatoren, autorisatie (IDOR) ---
 await req('/api/users', { cookie: admin.cookie, method: 'POST', body: { email: 'b@example.com', name: 'B', role: 'presenter', password: 'wachtwoordB123' } });
 await req('/api/users', { cookie: admin.cookie, method: 'POST', body: { email: 'c@example.com', name: 'C', role: 'presenter', password: 'wachtwoordC123' } });
-const pb = await login('b@example.com', 'wachtwoordB123');
-const pc = await login('c@example.com', 'wachtwoordC123');
+const tmpB = await login('b@example.com', 'wachtwoordB123');
+const { s: sTmp, err: eTmp } = await sock({ role: 'presenter', pid: 'x' }, tmpB.cookie);
+sTmp.close();
+check('Tijdelijk wachtwoord: geen presentator-socket', Boolean(eTmp));
+const pb = await firstLogin('b@example.com', 'wachtwoordB123', 'eigenWachtwoordB1');
+const pc = await firstLogin('c@example.com', 'wachtwoordC123', 'eigenWachtwoordC1');
+check('Nieuwe gebruiker moet tijdelijk wachtwoord wijzigen', pb.enforced && pc.enforced);
 const { id: pidC } = await (await req('/api/presentations', { cookie: pc.cookie, method: 'POST', body: { title: 'Van C' } })).json();
 const presC = await (await req(`/api/presentations/${pidC}`, { cookie: pc.cookie })).json();
 const slideC = presC.slides[1];
@@ -169,6 +187,10 @@ await req('/api/users/' + (await (await req('/api/users', { cookie: admin.cookie
 presenter.emit('next');
 check('Na wachtwoordreset wordt de open presentatorverbinding verbroken', await kicked);
 check('Oude sessiecookie werkt niet meer na wachtwoordreset', (await req('/api/presentations', { cookie: pc.cookie })).status === 401);
+{
+  const l = await login('c@example.com', 'nieuwWachtwoordC1');
+  check('Na reset door beheerder is het nieuwe wachtwoord tijdelijk', (await req('/api/presentations', { cookie: l.cookie })).status === 403);
+}
 for (const { s } of extra) s.close(); a.close(); presenter.close();
 
 // --- Opslag ---

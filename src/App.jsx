@@ -13,12 +13,18 @@ const Settings = lazy(() => import('./pages/Settings.jsx'));
 const Present = lazy(() => import('./pages/Present.jsx'));
 const Control = lazy(() => import('./pages/Control.jsx'));
 const Results = lazy(() => import('./pages/Results.jsx'));
+const ChangePassword = lazy(() => import('./pages/ChangePassword.jsx'));
 
 function RequireAuth({ children }) {
   const { user } = useApp();
   const loc = useLocation();
   if (user === undefined) return <Spinner />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  // Tijdelijk wachtwoord: eerst een eigen wachtwoord kiezen.
+  if (user.mustChangePassword && loc.pathname !== '/change-password') {
+    return <Navigate to={`/change-password?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  }
+  if (!user.mustChangePassword && loc.pathname === '/change-password') return <Navigate to="/admin" replace />;
   return children;
 }
 
@@ -35,6 +41,7 @@ export default function App() {
               <Route path="/live/:pid" element={<Audience />} />
               <Route path="/login" element={<Login />} />
               <Route path="/setup" element={<Login setup />} />
+              <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
               <Route path="/present/:id" element={<RequireAuth><Present /></RequireAuth>} />
               <Route path="/present/:id/control" element={<RequireAuth><Control /></RequireAuth>} />
               <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>

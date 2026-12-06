@@ -8,6 +8,8 @@ export default {
   auth: {
     title: 'Welcome back', intro: 'Log in to manage your presentations and go live.', login: 'Log in',
     setupTitle: 'Set up AwesomeLivepoll', setupIntro: 'Create the first administrator account. You will find the setup code in the server logs (docker logs).',
+    changeTitle: 'Choose your own password', changeIntro: 'Welcome, {name}. You logged in with a temporary password. Choose a new password to continue.',
+    tempPassword: 'Temporary password', changeSubmit: 'Save and continue', logoutInstead: 'Log out',
     setupToken: 'Setup code', setupTokenHint: 'Shown once in the logs on first start.', createAdmin: 'Create account',
     passwordHint: 'At least 10 characters. A sentence works great.', participantLink: 'Joining as a participant? Enter your code here →',
     artTitle: 'Engage your audience, live.', artText: 'Ask questions, let everyone vote with their phone and show the results instantly on the big screen.',
@@ -152,7 +154,8 @@ export default {
     previewQuestion: 'What is your favourite option?', previewWords: 'Describe this event in one word',
     usersIntro: 'Administrators can manage all presentations, settings and users. Presenters only their own presentations.',
     addUser: 'Add user', role: 'Role', roleAdmin: 'Administrator', rolePresenter: 'Presenter', you: 'you',
-    tempPassword: 'Temporary password', userCreated: 'User created', deleteUser: 'Delete user?',
+    tempPassword: 'Temporary password', tempPasswordHint: 'At least 10 characters. The user must choose a new password at their first login.',
+    tempPasswordBadge: 'Temporary password', tempPasswordBadgeHint: 'Has not chosen their own password yet', userCreated: 'User created', deleteUser: 'Delete user?',
     deleteUserText: '{name} and all their presentations will be deleted.', resetPassword: 'Reset password', resetPasswordFor: 'New password for {name}',
   },
   errors: {
@@ -160,7 +163,8 @@ export default {
     rate_limited: 'Too many attempts. Please wait and try again.', bad_token: 'The setup code is incorrect.',
     already_setup: 'The app has already been set up.', validation: 'Please check the entered data', email_taken: 'This email address is already in use.',
     cannot_demote_self: 'You cannot revoke your own admin role.', cannot_delete_self: 'You cannot delete yourself.',
-    bad_password: 'Your current password is incorrect.', too_large: 'The file is too large.', bad_type: 'Only PNG, JPG, GIF or WebP is allowed.',
+    bad_password: 'Your current password is incorrect.', same_password: 'Choose a password that differs from your current one.',
+    password_change_required: 'Choose a new password first.', too_large: 'The file is too large.', bad_type: 'Only PNG, JPG, GIF or WebP is allowed.',
     upload_failed: 'Upload failed.', no_file: 'No file selected.', saveFailed: 'Saving failed. Check your connection.',
     forbidden: "You don't have permission for this.", unauthorized: 'Your session has expired. Please log in again.', last_slide: 'A presentation needs at least one slide.',
   },

@@ -38,6 +38,15 @@ const h = (fn) => async (req, res, next) => {
 };
 
 const password = z.string().min(10).max(200);
+
+// Zolang een gebruiker een tijdelijk wachtwoord heeft, is alleen het wijzigen daarvan toegestaan.
+const PW_CHANGE_EXEMPT = new Set(['GET /auth/me', 'POST /auth/login', 'POST /auth/logout', 'POST /me/password', 'GET /settings', 'GET /setup']);
+api.use((req, res, next) => {
+  if (req.user?.must_change_password && !PW_CHANGE_EXEMPT.has(`${req.method} ${req.path}`)) {
+    return res.status(403).json({ error: 'password_change_required' });
+  }
+  next();
+});
 const email = z.string().trim().email().max(200);
 const name = z.string().trim().min(1).max(80);
 const locale = z.enum(['nl', 'en']);
@@ -87,16 +96,17 @@ api.post('/me/password', requireAuth, loginLimiter, h(async (req, res) => {
   const body = z.object({ current: z.string().max(200), next: password }).parse(req.body);
   const ok = await verifyLogin(req.user.email, body.current);
   if (!ok) return res.status(400).json({ error: 'bad_password' });
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(body.next), req.user.id);
+  if (body.next === body.current) return res.status(400).json({ error: 'same_password' });
+  db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(await hashPassword(body.next), req.user.id);
   // Alle andere sessies beëindigen en een nieuwe starten.
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(req.user.id);
   createSession(req, res, req.user.id);
-  res.json({ ok: true });
+  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) });
 }));
 
 /* ---------- Gebruikersbeheer (admin) ---------- */
 api.get('/users', requireAdmin, (_req, res) => {
-  res.json({ users: db.prepare('SELECT id, email, name, role, locale, avatar, job_title AS jobTitle, created_at AS createdAt FROM users ORDER BY created_at').all() });
+  res.json({ users: db.prepare('SELECT id, email, name, role, locale, avatar, job_title AS jobTitle, must_change_password AS mustChangePassword, created_at AS createdAt FROM users ORDER BY created_at').all() });
 });
 // Lijst van mogelijke presentatoren (voor het welkomstscherm), voor alle ingelogde gebruikers.
 api.get('/presenters', requireAuth, (_req, res) => {
@@ -105,7 +115,7 @@ api.get('/presenters', requireAuth, (_req, res) => {
 api.post('/users', requireAdmin, h(async (req, res) => {
   const body = z.object({ email, name, role: z.enum(['admin', 'presenter']), password }).parse(req.body);
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(body.email)) return res.status(409).json({ error: 'email_taken' });
-  db.prepare('INSERT INTO users (email, name, password_hash, role, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+  db.prepare('INSERT INTO users (email, name, password_hash, role, locale, created_at, must_change_password) VALUES (?, ?, ?, ?, ?, ?, 1)')
     .run(body.email, body.name, await hashPassword(body.password), body.role, defaultLanguage(), now());
   res.json({ ok: true });
 }));
@@ -118,7 +128,9 @@ api.patch('/users/:id', requireAdmin, h(async (req, res) => {
   if (body.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(body.role, id);
   if (body.name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(body.name, id);
   if (body.password) {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(body.password), id);
+    // Een wachtwoord dat de beheerder voor iemand anders instelt, is tijdelijk.
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?')
+      .run(await hashPassword(body.password), id === req.user.id ? 0 : 1, id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
   }
   res.json({ ok: true });

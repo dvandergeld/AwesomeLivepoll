@@ -33,7 +33,7 @@ function Account() {
     e.preventDefault();
     if (pw.next !== pw.confirm) return toast(t('settings.pwMismatch'), 'error');
     setBusy(true);
-    try { await api('/me/password', { method: 'POST', body: { current: pw.current, next: pw.next } }); setPw({ current: '', next: '', confirm: '' }); toast(t('settings.pwChanged')); } catch (err) { toast(errorText(t, err), 'error'); }
+    try { const r = await api('/me/password', { method: 'POST', body: { current: pw.current, next: pw.next } }); setUser(r.user); setPw({ current: '', next: '', confirm: '' }); toast(t('settings.pwChanged')); } catch (err) { toast(errorText(t, err), 'error'); }
     setBusy(false);
   }
   return (
@@ -331,7 +331,7 @@ function UsersAdmin() {
   }
   async function resetPw(e) {
     e.preventDefault();
-    try { await api(`/users/${resetFor.id}`, { method: 'PATCH', body: { password: newPw } }); setResetFor(null); setNewPw(''); toast(t('settings.pwChanged')); } catch (err) { toast(errorText(t, err), 'error'); }
+    try { await api(`/users/${resetFor.id}`, { method: 'PATCH', body: { password: newPw } }); setResetFor(null); setNewPw(''); toast(t('settings.pwChanged')); load(); } catch (err) { toast(errorText(t, err), 'error'); }
   }
   if (!users) return <Spinner />;
   return (
@@ -348,7 +348,7 @@ function UsersAdmin() {
               <td>
                 <span className="user-cell">
                   {u.avatar ? <img className="avatar" src={u.avatar} alt="" /> : <span className="avatar">{u.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</span>}
-                  <span><strong>{u.name}</strong>{u.id === user.id && <span className="badge soft">{t('settings.you')}</span>}{u.jobTitle && <small className="muted">{u.jobTitle}</small>}</span>
+                  <span><strong>{u.name}</strong>{u.id === user.id && <span className="badge soft">{t('settings.you')}</span>}{!!u.mustChangePassword && <span className="badge warn" title={t('settings.tempPasswordBadgeHint')}>{t('settings.tempPasswordBadge')}</span>}{u.jobTitle && <small className="muted">{u.jobTitle}</small>}</span>
                 </span>
               </td>
               <td className="muted">{u.email}</td>
@@ -376,14 +376,14 @@ function UsersAdmin() {
                 { value: 'presenter', label: t('settings.rolePresenter') }, { value: 'admin', label: t('settings.roleAdmin'), icon: ShieldCheck },
               ]} />
             </Field>
-            <Field label={t('settings.tempPassword')} hint={t('auth.passwordHint')}><input className="input" type="text" minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="off" /></Field>
+            <Field label={t('settings.tempPassword')} hint={t('settings.tempPasswordHint')}><input className="input" type="text" minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="off" /></Field>
             <div className="modal-actions"><Button variant="ghost" onClick={() => setForm(null)}>{t('common.cancel')}</Button><Button type="submit" variant="primary">{t('settings.addUser')}</Button></div>
           </form>
         )}
       </Modal>
       <Modal open={!!resetFor} onClose={() => setResetFor(null)} title={t('settings.resetPasswordFor', { name: resetFor?.name })}>
         <form className="stack" onSubmit={resetPw}>
-          <Field label={t('settings.newPassword')} hint={t('auth.passwordHint')}><input className="input" type="text" minLength={10} value={newPw} onChange={(e) => setNewPw(e.target.value)} required autoFocus autoComplete="off" /></Field>
+          <Field label={resetFor?.id === user.id ? t('settings.newPassword') : t('settings.tempPassword')} hint={resetFor?.id === user.id ? t('auth.passwordHint') : t('settings.tempPasswordHint')}><input className="input" type="text" minLength={10} value={newPw} onChange={(e) => setNewPw(e.target.value)} required autoFocus autoComplete="off" /></Field>
           <div className="modal-actions"><Button variant="ghost" onClick={() => setResetFor(null)}>{t('common.cancel')}</Button><Button type="submit" variant="primary">{t('common.save')}</Button></div>
         </form>
       </Modal>

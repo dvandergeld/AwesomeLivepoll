@@ -6,7 +6,7 @@ import { useApp } from '../lib/app.jsx';
 import { useT } from '../lib/i18n.jsx';
 import { Button, Field, Logo } from '../components/ui.jsx';
 
-function Showcase() {
+export function Showcase() {
   const bars = [62, 88, 41, 74];
   return (
     <div className="auth-showcase" aria-hidden>

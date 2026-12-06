@@ -323,7 +323,7 @@ setInterval(() => {
 function presenterStillAllowed(socket) {
   const user = userFromCookieHeader(socket.handshake.headers.cookie);
   const pres = M.getPresentation(socket.data.pid);
-  return Boolean(user && user.id === socket.data.userId && M.canAccess(user, pres));
+  return Boolean(user && !user.must_change_password && user.id === socket.data.userId && M.canAccess(user, pres));
 }
 
 /* ---------- Socket.IO setup ---------- */
@@ -341,7 +341,7 @@ export function initRealtime(httpServer) {
     if (!pres) return next(new Error('not_found'));
     if (role === 'presenter') {
       const user = userFromCookieHeader(socket.handshake.headers.cookie);
-      if (!M.canAccess(user, pres)) return next(new Error('unauthorized'));
+      if (!user || user.must_change_password || !M.canAccess(user, pres)) return next(new Error('unauthorized'));
       socket.data = { role, pid: pres.id, userId: user.id, display: Boolean(socket.handshake.auth.display) };
       return next();
     }

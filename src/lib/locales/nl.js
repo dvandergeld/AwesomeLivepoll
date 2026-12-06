@@ -8,6 +8,8 @@ export default {
   auth: {
     title: 'Welkom terug', intro: 'Log in om je presentaties te beheren en live te gaan.', login: 'Inloggen',
     setupTitle: 'AwesomeLivepoll inrichten', setupIntro: 'Maak het eerste beheerdersaccount aan. De setup-code vind je in de serverlogs (docker logs).',
+    changeTitle: 'Kies je eigen wachtwoord', changeIntro: 'Welkom, {name}. Je bent ingelogd met een tijdelijk wachtwoord. Kies een nieuw wachtwoord om verder te gaan.',
+    tempPassword: 'Tijdelijk wachtwoord', changeSubmit: 'Opslaan en doorgaan', logoutInstead: 'Uitloggen',
     setupToken: 'Setup-code', setupTokenHint: 'Wordt eenmalig getoond in de logs bij de eerste start.', createAdmin: 'Account aanmaken',
     passwordHint: 'Minimaal 10 tekens. Een zin werkt prima.', participantLink: 'Wil je meedoen als deelnemer? Voer hier je code in →',
     artTitle: 'Betrek je publiek, live.', artText: 'Stel vragen, laat iedereen stemmen met de telefoon en toon de resultaten direct op het grote scherm.',
@@ -152,7 +154,8 @@ export default {
     previewQuestion: 'Wat is jouw favoriete optie?', previewWords: 'Beschrijf dit event in één woord',
     usersIntro: 'Beheerders kunnen alle presentaties, instellingen en gebruikers beheren. Presentatoren alleen hun eigen presentaties.',
     addUser: 'Gebruiker toevoegen', role: 'Rol', roleAdmin: 'Beheerder', rolePresenter: 'Presentator', you: 'jij',
-    tempPassword: 'Tijdelijk wachtwoord', userCreated: 'Gebruiker aangemaakt', deleteUser: 'Gebruiker verwijderen?',
+    tempPassword: 'Tijdelijk wachtwoord', tempPasswordHint: 'Minimaal 10 tekens. De gebruiker moet bij de eerste login een nieuw wachtwoord kiezen.',
+    tempPasswordBadge: 'Tijdelijk wachtwoord', tempPasswordBadgeHint: 'Heeft nog geen eigen wachtwoord gekozen', userCreated: 'Gebruiker aangemaakt', deleteUser: 'Gebruiker verwijderen?',
     deleteUserText: '{name} en al diens presentaties worden verwijderd.', resetPassword: 'Wachtwoord resetten', resetPasswordFor: 'Nieuw wachtwoord voor {name}',
   },
   errors: {
@@ -160,7 +163,8 @@ export default {
     rate_limited: 'Te veel pogingen. Wacht even en probeer opnieuw.', bad_token: 'De setup-code klopt niet.',
     already_setup: 'De app is al ingericht.', validation: 'Controleer de ingevulde gegevens', email_taken: 'Dit e-mailadres is al in gebruik.',
     cannot_demote_self: 'Je kunt je eigen beheerdersrol niet intrekken.', cannot_delete_self: 'Je kunt jezelf niet verwijderen.',
-    bad_password: 'Je huidige wachtwoord klopt niet.', too_large: 'Het bestand is te groot.', bad_type: 'Alleen PNG, JPG, GIF of WebP is toegestaan.',
+    bad_password: 'Je huidige wachtwoord klopt niet.', same_password: 'Kies een ander wachtwoord dan je huidige.',
+    password_change_required: 'Kies eerst een nieuw wachtwoord.', too_large: 'Het bestand is te groot.', bad_type: 'Alleen PNG, JPG, GIF of WebP is toegestaan.',
     upload_failed: 'Uploaden mislukt.', no_file: 'Geen bestand gekozen.', saveFailed: 'Opslaan mislukt. Controleer je verbinding.',
     forbidden: 'Je hebt hier geen rechten voor.', unauthorized: 'Je sessie is verlopen. Log opnieuw in.', last_slide: 'Een presentatie heeft minimaal één slide.',
   },

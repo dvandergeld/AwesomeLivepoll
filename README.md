@@ -89,7 +89,7 @@ With Docker Compose, copy `.env.example` to `.env`, adjust it and run `docker co
 | `HOST_PORT` | `3000` | Docker Compose only: port on the host |
 | `PORT` | `3000` | Port inside the container |
 | `DATA_DIR` | `/data` | Database and uploads (mount this as a volume) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | First admin. Only used when there are no users yet |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | First admin. Only used when there are no users yet; the password must be changed at first login |
 | `TRUST_PROXY` | `loopback` | Set to `1` behind a single reverse proxy (Traefik, Nginx, Caddy) so rate limiting sees real client IPs |
 | `COOKIE_SECURE` | `auto` | `true` behind HTTPS (also enables HSTS). `auto` decides per request |
 | `SESSION_DAYS` | `14` | How long a login session stays valid |
@@ -118,6 +118,7 @@ In the GitHub repository, under *Settings → Secrets and variables → Actions*
 - **Login sessions**
   - The token sits in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` under HTTPS).
   - The database only stores a SHA-256 hash of the token.
+  - Passwords set by an admin (new users, resets) and the password from `ADMIN_PASSWORD` are temporary: the user must choose their own password at first login before they can do anything else.
   - Changing or resetting a password ends all sessions. Open presenter connections are dropped as soon as the session or access is revoked.
 - **CSRF protection**
   - Every state-changing API call requires a custom header, and the `Origin` is checked.
@@ -136,7 +137,7 @@ In the GitHub repository, under *Settings → Secrets and variables → Actions*
 - **Privacy:** participants are anonymous. They get a random per-presentation token cookie, and no personal data is stored unless a question asks for a name. The server enforces one answer per participant per question.
 - **Other:** the CSV export is protected against formula injection, and the container runs as a non-root user.
 
-The security test (`npm run test:security`) covers 46 scenarios: authentication, CSRF, IDOR between presenters, uploads, path traversal, XSS, realtime authorisation and brute-force limits. `npm audit` reports no known vulnerabilities.
+The security test (`npm run test:security`) covers 50 scenarios: authentication, CSRF, IDOR between presenters, uploads, path traversal, XSS, realtime authorisation and brute-force limits. `npm audit` reports no known vulnerabilities.
 
 ## Development
 

@@ -97,6 +97,10 @@ const migrations = [
   );
   CREATE INDEX runs_pres ON runs(presentation_id, number);
   `,
+  // 4: een tijdelijk wachtwoord (aangemaakt of gereset door een beheerder) moet bij de eerste login gewijzigd worden.
+  `
+  ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });

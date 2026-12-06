@@ -89,7 +89,7 @@ Met Docker Compose: kopieer `.env.example` naar `.env`, pas het aan en start met
 | `HOST_PORT` | `3000` | Alleen Docker Compose: poort op de host |
 | `PORT` | `3000` | Poort in de container |
 | `DATA_DIR` | `/data` | Database en uploads (mount dit als volume) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Eerste beheerder. Wordt alleen gebruikt als er nog geen gebruikers zijn |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Eerste beheerder. Wordt alleen gebruikt als er nog geen gebruikers zijn; het wachtwoord moet bij de eerste login gewijzigd worden |
 | `TRUST_PROXY` | `loopback` | Zet op `1` achter één reverse proxy (Traefik, Nginx, Caddy), zodat rate limiting de echte IP-adressen ziet |
 | `COOKIE_SECURE` | `auto` | `true` achter HTTPS (dan wordt ook HSTS gestuurd). `auto` bepaalt het per verzoek |
 | `SESSION_DAYS` | `14` | Geldigheid van een inlogsessie |
@@ -118,6 +118,7 @@ Stel in de GitHub-repository bij *Settings → Secrets and variables → Actions
 - **Inlogsessies**
   - De token staat in een `HttpOnly`, `SameSite=Lax` cookie (`Secure` onder HTTPS).
   - In de database staat alleen een SHA-256-hash van de token.
+  - Wachtwoorden die een beheerder instelt (nieuwe gebruikers, resets) en het wachtwoord uit `ADMIN_PASSWORD` zijn tijdelijk: de gebruiker moet bij de eerste login een eigen wachtwoord kiezen voordat de app verder bruikbaar is.
   - Een wachtwoordwijziging of -reset beëindigt alle sessies. Open presentatorverbindingen worden verbroken zodra de sessie of toegang vervalt.
 - **CSRF-bescherming**
   - Elke muterende API-call vereist een custom header, en de `Origin` wordt gecontroleerd.
@@ -136,7 +137,7 @@ Stel in de GitHub-repository bij *Settings → Secrets and variables → Actions
 - **Privacy:** deelnemers zijn anoniem. Ze krijgen per presentatie een willekeurig token-cookie, en er worden geen persoonsgegevens opgeslagen tenzij een vraag om een naam vraagt. De server bewaakt één antwoord per deelnemer per vraag.
 - **Overig:** de CSV-export is beschermd tegen formule-injectie, en de container draait als non-root gebruiker.
 
-De beveiligingstest (`npm run test:security`) controleert 46 scenario's: authenticatie, CSRF, IDOR tussen presentatoren, uploads, path traversal, XSS, realtime-autorisatie en brute-force-limieten. `npm audit` meldt geen bekende kwetsbaarheden.
+De beveiligingstest (`npm run test:security`) controleert 50 scenario's: authenticatie, CSRF, IDOR tussen presentatoren, uploads, path traversal, XSS, realtime-autorisatie en brute-force-limieten. `npm audit` meldt geen bekende kwetsbaarheden.
 
 ## Ontwikkelen
 

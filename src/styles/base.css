@@ -131,6 +131,9 @@ select.input { appearance: none; padding-right: 34px; cursor: pointer;
 
 .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
 .badge.soft { margin-left: 8px; background: var(--primary-50); color: var(--primary); }
+.badge.warn { margin-left: 8px; background: #FEF3C7; color: #92400E; }
+.link-button { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.link-button:hover { color: var(--text); }
 
 /* ---------- Modal ---------- */
 .modal-backdrop {
