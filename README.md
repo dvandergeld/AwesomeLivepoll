@@ -112,6 +112,8 @@ In the GitHub repository, under *Settings → Secrets and variables → Actions*
 - the secret `DOCKERHUB_TOKEN`, a Docker Hub access token with *Read & Write*;
 - optionally the variable `DOCKERHUB_REPO`, e.g. `username/awesomelivepoll`. The default is `<DOCKERHUB_USERNAME>/awesomelivepoll`.
 
+On every push to `main`, the description on Docker Hub is updated from [`DOCKERHUB.md`](DOCKERHUB.md). This requires a token with the *Read, Write, Delete* scope; with *Read & Write* the image is still pushed, but the description is not updated.
+
 ## Security
 
 - **Passwords** are hashed with bcrypt (cost 12). Login takes the same time for unknown accounts, so it does not reveal which accounts exist.

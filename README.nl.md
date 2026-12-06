@@ -112,6 +112,8 @@ Stel in de GitHub-repository bij *Settings → Secrets and variables → Actions
 - het secret `DOCKERHUB_TOKEN`, een access token van Docker Hub met *Read & Write*;
 - optioneel de variabele `DOCKERHUB_REPO`, bijvoorbeeld `gebruikersnaam/awesomelivepoll`. De standaard is `<DOCKERHUB_USERNAME>/awesomelivepoll`.
 
+Bij elke push naar `main` wordt de beschrijving op Docker Hub bijgewerkt vanuit [`DOCKERHUB.md`](DOCKERHUB.md). Daarvoor is een token met de scope *Read, Write, Delete* nodig; met *Read & Write* wordt het image wel gepusht, maar de beschrijving niet bijgewerkt.
+
 ## Beveiliging
 
 - **Wachtwoorden** worden gehasht met bcrypt (cost 12). Inloggen duurt even lang voor onbekende accounts, zodat niet te achterhalen is welke accounts bestaan.

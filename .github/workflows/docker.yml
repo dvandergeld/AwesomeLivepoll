@@ -71,3 +71,18 @@ jobs:
             BUILD_DATE=${{ github.event.head_commit.timestamp || github.event.repository.updated_at }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Beschrijving op Docker Hub bijwerken vanuit DOCKERHUB.md (alleen bij een push naar main).
+      - name: Docker Hub-beschrijving invullen
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: sed -i "s#{{IMAGE}}#${IMAGE}#g" DOCKERHUB.md
+      - name: Docker Hub-beschrijving bijwerken
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ env.IMAGE }}
+          short-description: Live polling for events - QR join, word clouds, quizzes, open questions. One container.
+          readme-filepath: ./DOCKERHUB.md
