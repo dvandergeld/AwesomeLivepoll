@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutGrid, Settings as SettingsIcon, LogOut, ChevronDown, Palette, Users } from 'lucide-react';
+import { LayoutGrid, Settings as SettingsIcon, LogOut, ChevronDown, Palette, Users, Activity } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApp } from '../lib/app.jsx';
 import { useT } from '../lib/i18n.jsx';
@@ -19,6 +19,7 @@ export default function AdminLayout() {
           <NavLink to="/admin" end><LayoutGrid size={18} /><span>{t('nav.presentations')}</span></NavLink>
           <NavLink to="/admin/settings/themes"><Palette size={18} /><span>{t('nav.themes')}</span></NavLink>
           {user.role === 'admin' && <NavLink to="/admin/settings/users"><Users size={18} /><span>{t('nav.users')}</span></NavLink>}
+          {user.role === 'admin' && <NavLink to="/admin/status"><Activity size={18} /><span>{t('nav.status')}</span></NavLink>}
           <NavLink to="/admin/settings" end><SettingsIcon size={18} /><span>{t('nav.settings')}</span></NavLink>
         </nav>
         <Menu trigger={({ toggle }) => (

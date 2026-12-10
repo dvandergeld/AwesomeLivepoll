@@ -111,11 +111,23 @@ for (const [method, path, body] of idor) {
 check(`Presentator B kan niets van presentator C lezen of wijzigen (${idor.length} endpoints)`, idorOk);
 check('Presentatie van C is ongewijzigd', (await (await req(`/api/presentations/${pidC}`, { cookie: pc.cookie })).json()).presentation.title === 'Van C');
 let adminOnly = true;
-for (const [method, path, body] of [['GET', '/api/users'], ['POST', '/api/users', { email: 'x@x.nl', name: 'x', role: 'admin', password: 'xxxxxxxxxxxx' }], ['PATCH', '/api/users/1', { role: 'presenter' }], ['DELETE', '/api/users/1'], ['PATCH', '/api/settings', { appName: 'hack' }]]) {
+for (const [method, path, body] of [['GET', '/api/users'], ['POST', '/api/users', { email: 'x@x.nl', name: 'x', role: 'admin', password: 'xxxxxxxxxxxx' }], ['PATCH', '/api/users/1', { role: 'presenter' }], ['DELETE', '/api/users/1'], ['PATCH', '/api/settings', { appName: 'hack' }],
+  ['GET', '/api/admin/stats'], ['GET', '/api/admin/status'], ['GET', '/api/admin/loadtests'], ['POST', '/api/admin/loadtests', { passed: true }], ['DELETE', '/api/admin/loadtests/1']]) {
   const s = (await req(path, { cookie: pb.cookie, method, body })).status;
   if (s !== 403) { adminOnly = false; console.log('   lek:', method, path, s); }
 }
 check('Presentator kan geen beheerdersfuncties gebruiken', adminOnly);
+// Loadtest-resultaten worden aan alle beheerders getoond: alleen bekende velden, geen HTML of extra velden.
+{
+  await req('/api/admin/loadtests', { cookie: admin.cookie, method: 'POST', body: {
+    participantsJoined: '<img src=x onerror=alert(1)>', passed: 'yes', evil: 'x'.repeat(10000),
+    latencies: { ['<b>x</b>\u0000' + 'y'.repeat(200)]: { p50: 'NaN', p95: -5, p99: 1e12 } },
+  } });
+  const lt = (await (await req('/api/admin/loadtests', { cookie: admin.cookie })).json()).loadtests[0];
+  const key = Object.keys(lt.latencies)[0];
+  check('Loadtest-resultaat wordt opgeschoond', lt.participantsJoined === null && lt.passed === false && !('evil' in lt) && key.length <= 80 && !key.includes('\u0000')
+    && lt.latencies[key].p50 === null && lt.latencies[key].p95 === 0 && lt.latencies[key].p99 === 1e9);
+}
 await req('/api/me', { cookie: pb.cookie, method: 'PATCH', body: { role: 'admin', name: 'B' } });
 check('Mass assignment: rol via /me aanpassen werkt niet', (await (await req('/api/auth/me', { cookie: pb.cookie })).json()).user.role === 'presenter');
 check('SQL-injectie in id geeft gewoon 404', (await req(`/api/presentations/${encodeURIComponent("x' OR '1'='1")}`, { cookie: pb.cookie })).status === 404);
@@ -192,6 +204,18 @@ check('Oude sessiecookie werkt niet meer na wachtwoordreset', (await req('/api/p
   check('Na reset door beheerder is het nieuwe wachtwoord tijdelijk', (await req('/api/presentations', { cookie: l.cookie })).status === 403);
 }
 for (const { s } of extra) s.close(); a.close(); presenter.close();
+
+// --- Robuustheid: presentatie verwijderen vlak nadat het presentatiescherm sloot (crashte eerder de server) ---
+{
+  const { id: pidX } = await (await req('/api/presentations', { cookie: pb.cookie, method: 'POST', body: { title: 'Weg' } })).json();
+  const { s: disp } = await sock({ role: 'presenter', presentationId: pidX, display: true }, pb.cookie);
+  await wait(300);
+  disp.close();
+  await wait(200);
+  await req(`/api/presentations/${pidX}`, { cookie: pb.cookie, method: 'DELETE' });
+  await wait(9000);
+  check('Server blijft draaien na verwijderen van een net gesloten presentatie', (await req('/healthz').catch(() => ({ status: 0 }))).status === 200);
+}
 
 // --- Opslag ---
 {

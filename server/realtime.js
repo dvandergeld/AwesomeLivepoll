@@ -114,6 +114,7 @@ function publicResults(slide, st) {
 }
 
 const myResponseStmt = () => db.prepare('SELECT value, status FROM responses WHERE slide_id = ? AND participant_id = ?');
+const slideResponsesStmt = () => db.prepare('SELECT participant_id, value FROM responses WHERE slide_id = ?');
 
 function audiencePayloadBase(pid) {
   const pres = M.getPresentation(pid);
@@ -142,18 +143,27 @@ function withMyResponse(base, participantId) {
 
 /* ---------- Broadcasts ---------- */
 async function broadcast(pid) {
-  if (!io) return;
+  if (!io || !M.getPresentation(pid)) return; // presentatie intussen verwijderd
   io.to(presRoom(pid)).emit('state', presenterPayload(pid));
   const base = audiencePayloadBase(pid);
   base.serverNow = now();
+  // Geen vraag: iedereen krijgt hetzelfde bericht, één keer opgebouwd.
+  if (!base.slide || !isQuestion(base.slide.type)) { io.to(audRoom(pid)).emit('state', { ...base, myResponse: null }); return; }
+  // Wel een vraag: alle antwoorden in één query ophalen in plaats van één query per telefoon.
+  const mine = new Map(slideResponsesStmt().all(base.slide.id).map((r) => [r.participant_id, r.value]));
+  const none = { ...base, myResponse: null };
   const sockets = await io.in(audRoom(pid)).fetchSockets();
-  for (const s of sockets) s.emit('state', withMyResponse(base, s.data.participantId));
+  for (const s of sockets) {
+    const v = mine.get(s.data.participantId);
+    s.emit('state', v === undefined ? none : { ...base, myResponse: parseJson(v, null) });
+  }
 }
 
 function scheduleResults(pid) {
   if (dirty.has(pid)) return;
   dirty.set(pid, setTimeout(() => {
     dirty.delete(pid);
+    if (!M.getPresentation(pid)) return;
     const st = getState(pid);
     const slide = M.getSlide(st.slideId);
     if (!slide) return;
@@ -169,11 +179,18 @@ function scheduleResults(pid) {
   }, 300));
 }
 
+// Samengevoegd per 250 ms: als honderden mensen tegelijk binnenkomen, krijgt de presentator niet honderden berichten.
+const presenceTimers = new Map();
 function emitPresence(pid) {
-  io.to(presRoom(pid)).emit('presence', { participants: audience.get(pid)?.size || 0, joined: S.joinedCount(pid) });
+  if (presenceTimers.has(pid)) return;
+  presenceTimers.set(pid, setTimeout(() => {
+    presenceTimers.delete(pid);
+    io.to(presRoom(pid)).emit('presence', { participants: audience.get(pid)?.size || 0, joined: S.joinedCount(pid) });
+  }, 250));
 }
 
 function setPresenting(pid) {
+  if (!M.getPresentation(pid)) return;
   const st = getState(pid);
   const count = presenters.get(pid) || 0;
   clearTimeout(presentingGrace.get(pid));
@@ -402,6 +419,30 @@ export function initRealtime(httpServer) {
 /* ---------- Hooks voor REST-routes ---------- */
 const isLoaded = (pid) => states.has(pid);
 export const live = {
+  /** Cijfers voor de pagina Serverstatus. */
+  stats() {
+    let participants = 0;
+    let presentations = 0;
+    for (const [pid, map] of audience) if (map.size || presenters.get(pid)) { participants += map.size; presentations += 1; }
+    for (const [pid, n] of presenters) if (n && !audience.get(pid)) presentations += 1;
+    return { presentations, participants, sockets: io?.engine?.clientsCount ?? 0 };
+  },
+  /** Presentaties met deelnemers of een open presentatiescherm. */
+  active() {
+    const ids = new Set([...[...audience].filter(([, m]) => m.size).map(([pid]) => pid), ...[...presenters].filter(([, n]) => n).map(([pid]) => pid)]);
+    return [...ids].map((pid) => {
+      const pres = M.getPresentation(pid);
+      if (!pres) return null;
+      const slides = M.getSlides(pid);
+      const st = states.get(pid);
+      const owner = db.prepare('SELECT name FROM users WHERE id = ?').get(pres.ownerId);
+      return {
+        id: pid, title: pres.title, owner: owner?.name || null,
+        slide: Math.max(0, slides.findIndex((s) => s.id === st?.slideId)) + 1, slides: slides.length,
+        participants: audience.get(pid)?.size || 0, joined: S.joinedCount(pid), presenting: Boolean(st?.presenting),
+      };
+    }).filter(Boolean);
+  },
   presentationChanged(pid) { if (isLoaded(pid)) broadcast(pid); },
   slideChanged(pid, slideId) { if (isLoaded(pid) && states.get(pid).slideId === slideId) broadcast(pid); else if (isLoaded(pid)) io?.to(presRoom(pid)).emit('state', presenterPayload(pid)); },
   connectedParticipants(pid) { return [...(audience.get(pid)?.keys() || [])]; },
@@ -416,8 +457,11 @@ export const live = {
     for (const pid of states.keys()) if (M.getPresentation(pid)?.themeId === themeId) broadcast(pid);
   },
   close(pid) {
-    clearTimeout(timers.get(pid));
+    // Alle uitgestelde acties voor deze presentatie stoppen: die zouden anders op een verwijderde presentatie draaien.
+    for (const m of [timers, dirty, presentingGrace, presenceTimers]) { clearTimeout(m.get(pid)); m.delete(pid); }
     states.delete(pid);
+    presenters.delete(pid);
+    audience.delete(pid);
     io?.in(audRoom(pid)).disconnectSockets(true);
     io?.in(presRoom(pid)).disconnectSockets(true);
   },

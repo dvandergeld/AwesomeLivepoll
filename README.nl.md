@@ -60,6 +60,7 @@ Elke slide heeft:
 - **Gebruikers:** gebruikersbeheer met de rollen *beheerder* en *presentator*, plus een profielfoto en functie per presentator.
 - **Huisstijl:** een eigen appnaam en logo.
 - **Versie:** de gedeployde versie staat onder *Settings → General*.
+- **Serverstatus:** live cijfers over CPU, geheugen en deelnemers voor beheerders, plus een ingebouwde loadtest-tool (zie [Loadtest en serverstatus](#loadtest-en-serverstatus)).
 
 | Dashboard | Editor |
 |---|---|
@@ -99,9 +100,69 @@ Zonder `PUBLIC_URL` kun je de publieke URL ook bij *Settings → General* instel
 
 > Gebruik in productie HTTPS via een reverse proxy, met WebSocket-ondersteuning ingeschakeld (de app gebruikt Socket.IO op `/socket.io`). Zet daarbij `TRUST_PROXY=1` en `COOKIE_SECURE=true`.
 
+## Loadtest en serverstatus
+
+### Loadtest-tool
+
+Het image bevat een tool die veel deelnemers simuleert. Ze doen mee met de code, beantwoorden een meerkeuzevraag, een word cloud, een open vraag en een schaal, en sturen emoji-reacties, terwijl een presentator door de slides gaat. De tool meldt de responstijden en ook de CPU, het geheugen en de event-loopvertraging van de server.
+
+Draai de tool vanaf **een andere computer** dan de server, zodat de gesimuleerde deelnemers de server geen CPU afsnoepen:
+
+```bash
+docker run --rm -it --entrypoint node jouw-dockerhub-naam/awesomelivepoll \
+  tools/loadtest.mjs --url https://poll.example.com --email jij@example.com --password 'je-wachtwoord' --participants 200
+```
+
+| Optie | Standaard | |
+|---|---|---|
+| `--participants` | `100` | aantal gesimuleerde deelnemers |
+| `--join-rate` | `10` | deelnemers die per seconde binnenkomen |
+| `--answer-time` | `8` | deelnemers antwoorden op een willekeurig moment binnen zoveel seconden |
+| `--reactions` | `0.3` | deel van de deelnemers dat per slide ook een reactie stuurt |
+| `--transport` | `auto` | `auto` (zoals browsers), `websocket` of `polling` |
+| `--keep` | | de tijdelijke testpresentatie bewaren |
+
+Let op:
+- De tool maakt een tijdelijke presentatie *Load test* aan en verwijdert die daarna weer.
+- Gebruik een beheerdersaccount, anders zie je geen servercijfers en wordt het resultaat niet opgeslagen. Het account moet al een eigen wachtwoord hebben, geen tijdelijk wachtwoord.
+- De server accepteert maximaal 2000 nieuwe deelnemers per IP-adres per 10 minuten.
+- Draai de test buiten events om: hij belast je server echt.
+
+**Zo lees je de resultaten:**
+- Responstijden onder ~250 ms voelen direct aan; onder ~1 s is prima voor een live poll.
+- Het presentatiescherm verzamelt nieuwe antwoorden maximaal 300 ms voordat het bijwerkt, dus 300–600 ms is daar normaal.
+- Een serververtraging (event loop, p99) boven ~100 ms of een CPU rond 100 % betekent dat de server aan zijn grens zit.
+
+**Referentieresultaten** (versie 1.4.0, server en gesimuleerde deelnemers op dezelfde machine met 4 cores, 4 vraagslides):
+
+| Deelnemers | Nieuwe slide op alle telefoons (p95) | Antwoord ontvangen (p95) | CPU-piek (één core) | Geheugen |
+|---:|---:|---:|---:|---:|
+| 200 | 18 ms | 3 ms | 63 % | 121 MB |
+| 500 | 28 ms | 2 ms | 55 % | 154 MB |
+| 1000 | 83 ms | 2 ms | 51 % | 165 MB |
+
+De CPU-piek valt tijdens het binnenkomen van deelnemers; tijdens de vragen blijft het rond 10–20 %. In de praktijk zijn de wifi op locatie en de reverse proxy eerder de beperkende factor dan de app.
+
+### Serverstatus
+
+<p align="center"><img src="docs/screenshots/server-status.webp" alt="Pagina Serverstatus tijdens een loadtest met 400 deelnemers: live grafieken van CPU, geheugen, vertraging en deelnemers, actieve presentaties en loadtestresultaten" width="900"></p>
+
+Beheerders vinden **Serverstatus** in het hoofdmenu. De pagina ververst elke 2 seconden en toont:
+- **Live cijfers**, elk met een statuslabel (*Rustig*, *Druk* of *Aan de grens*):
+  - CPU, als deel van één core;
+  - geheugen, vergeleken met de geheugenlimiet van de container als die is ingesteld;
+  - serververtraging (event loop, p99);
+  - deelnemers online en actieve presentaties;
+  - versie en uptime.
+- **Grafieken van de laatste 15 minuten** voor CPU, geheugen, vertraging en deelnemers. Wijs een grafiek aan (of gebruik de pijltjestoetsen) voor exacte waarden, of open *Toon als tabel*. De server verzamelt deze cijfers zelf, dus de geschiedenis is er ook als de pagina tijdens het event dicht was.
+- **Actieve presentaties**, met eigenaar, huidige slide, deelnemers en of het presentatiescherm open is.
+- **Loadtestresultaten**, die de loadtest-tool automatisch opslaat. Elk resultaat krijgt een oordeel en is uit te klappen voor alle responstijden en servercijfers.
+
+Dezelfde cijfers zijn als JSON beschikbaar voor monitoringtools via `/api/admin/stats` (alleen beheerders).
+
 ## Docker Hub via GitHub Actions
 
-De workflow `.github/workflows/docker.yml` draait de tests, de beveiligingstest en `npm audit`, bouwt een multi-arch image (amd64 + arm64) en pusht naar Docker Hub:
+De workflow `.github/workflows/docker.yml` draait de tests, de beveiligingstest, een loadtest met 50 deelnemers en `npm audit`, bouwt een multi-arch image (amd64 + arm64) en pusht naar Docker Hub:
 
 - een push naar `main` levert de tags `latest` en `sha-xxxxxxx` op;
 - een git-tag `v1.2.3` levert de tags `1.2.3` en `1.2` op. Dat versienummer staat dan ook in de app onder *Settings → General*; anders toont de app de versie uit `package.json` plus de commit;
@@ -139,7 +200,7 @@ Bij elke push naar `main` wordt de beschrijving op Docker Hub bijgewerkt vanuit 
 - **Privacy:** deelnemers zijn anoniem. Ze krijgen per presentatie een willekeurig token-cookie, en er worden geen persoonsgegevens opgeslagen tenzij een vraag om een naam vraagt. De server bewaakt één antwoord per deelnemer per vraag.
 - **Overig:** de CSV-export is beschermd tegen formule-injectie, en de container draait als non-root gebruiker.
 
-De beveiligingstest (`npm run test:security`) controleert 50 scenario's: authenticatie, CSRF, IDOR tussen presentatoren, uploads, path traversal, XSS, realtime-autorisatie en brute-force-limieten. `npm audit` meldt geen bekende kwetsbaarheden.
+De beveiligingstest (`npm run test:security`) controleert 52 scenario's: authenticatie, CSRF, IDOR tussen presentatoren, uploads, path traversal, XSS, realtime-autorisatie en brute-force-limieten. `npm audit` meldt geen bekende kwetsbaarheden.
 
 ## Ontwikkelen
 
@@ -150,6 +211,7 @@ ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=ontwikkelen123 npm run dev
 npm test                # unittests
 npm run build           # productiebuild naar dist/
 npm run test:security   # beveiligingstest tegen een tijdelijke server (na de build)
+npm run test:load       # loadtest tegen een tijdelijke server (voeg bijv. -- --participants 500 toe)
 ```
 
 Structuur:

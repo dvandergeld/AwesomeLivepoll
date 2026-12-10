@@ -30,6 +30,8 @@ jobs:
       - run: npm audit --omit=dev
       - name: Security test
         run: npm run test:security
+      - name: Load test (50 participants)
+        run: npm run test:load
 
   docker:
     needs: test

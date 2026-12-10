@@ -23,6 +23,7 @@ It is a single container (Node.js + React) with SQLite storage in a volume. No e
 - **Presenter console** for a second screen or tablet: preview, notes and moderation.
 - **Sessions:** give a presentation more than once and keep the results of every session. Export them as CSV.
 - **Themes and branding:** custom colours, fonts, logo and app name.
+- **Server status** for admins: live CPU, memory and participant figures with 15-minute charts, plus a built-in load test tool.
 - **Users:** admin and presenter roles. Temporary passwords must be changed at first login.
 - **Languages:** English and Dutch, for both the interface and the audience.
 
@@ -69,6 +70,19 @@ volumes:
 
 To update, run `docker compose pull && docker compose up -d`.
 
+## Load test
+
+The image includes a tool that simulates many participants who join, answer every question type and react, while a presenter moves through the slides. Run it from another computer than the server:
+
+```bash
+docker run --rm -it --entrypoint node {{IMAGE}}:latest \
+  tools/loadtest.mjs --url https://poll.example.com --email you@example.com --password '…' --participants 200
+```
+
+Results appear under **Server status** in the app. As a reference, with 1000 participants a new slide reached every phone within 83 ms (p95), with a CPU peak of half a core and 165 MB of memory.
+
+![Server status page during a load test](https://raw.githubusercontent.com/dvandergeld/AwesomeLivepoll/main/docs/screenshots/server-status.webp)
+
 ## Tags
 
 | Tag | Contents |
@@ -102,7 +116,7 @@ In production, run the app behind HTTPS with WebSocket support enabled (Socket.I
 - Permissions are checked on the server for every request and live event.
 - Logins, join codes, answers and new participants are rate-limited.
 - The container runs as a non-root user.
-- Every build runs an automated security test (50 scenarios) and `npm audit`.
+- Every build runs an automated security test (52 scenarios), a load test and `npm audit`.
 
 ## Source and documentation
 

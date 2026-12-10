@@ -16,6 +16,7 @@ import * as S from '../sessions.js';
 import { DEFAULT_THEME_ID } from '../../shared/themes.js';
 import { SLIDE_TYPES } from '../../shared/slides.js';
 import { live } from '../realtime.js';
+import { serverStats, statusSince } from '../stats.js';
 
 export const api = express.Router();
 
@@ -426,5 +427,59 @@ api.post('/join', joinLimiter, h(async (req, res) => {
   }
   res.json({ presentationId: row.id });
 }));
+
+/* ---------- Servergezondheid en loadtests (beheerders) ---------- */
+api.get('/admin/stats', requireAdmin, (_req, res) => res.json(serverStats({ version: versionInfo.version })));
+
+api.get('/admin/status', requireAdmin, (req, res) => {
+  const since = Number(req.query.since) || 0;
+  const latestLoadtest = db.prepare('SELECT MAX(id) AS id FROM loadtests').get().id || 0;
+  res.json({ ...statusSince(since), version: versionInfo.version, presentations: live.active(), latestLoadtest });
+});
+
+const num = (v, max = 1e9) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Math.min(Math.max(Number(v), 0), max) : null);
+const label = (v) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80);
+
+/** Alleen bekende velden met redelijke waarden bewaren: elke beheerder krijgt de samenvatting te zien. */
+function sanitizeLoadtest(b) {
+  const latencies = {};
+  for (const [k, v] of Object.entries(b?.latencies || {}).slice(0, 20)) {
+    latencies[label(k)] = { p50: num(v?.p50), p95: num(v?.p95), p99: num(v?.p99), max: num(v?.max), count: num(v?.count) };
+  }
+  const errors = {};
+  for (const [k, v] of Object.entries(b?.errors || {}).slice(0, 20)) errors[label(k)] = num(v);
+  const s = b?.server || {};
+  return {
+    participantsRequested: num(b?.participantsRequested, 100000),
+    participantsJoined: num(b?.participantsJoined, 100000),
+    slides: num(b?.slides, 1000),
+    transport: ['auto', 'websocket', 'polling'].includes(b?.transport) ? b.transport : 'auto',
+    durationS: num(b?.durationS),
+    disconnects: num(b?.disconnects),
+    reactions: num(b?.reactions),
+    passed: b?.passed === true,
+    latencies,
+    errors,
+    server: {
+      cpuPeak: num(s.cpuPeak), rssStartMB: num(s.rssStartMB), rssPeakMB: num(s.rssPeakMB),
+      loopP99Peak: num(s.loopP99Peak), loopMaxPeak: num(s.loopMaxPeak),
+    },
+  };
+}
+
+api.get('/admin/loadtests', requireAdmin, (_req, res) => {
+  const rows = db.prepare(`SELECT l.id, l.summary, l.created_at, u.name FROM loadtests l
+    LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 50`).all();
+  res.json({ loadtests: rows.map((r) => ({ ...parseJson(r.summary, {}), id: r.id, createdAt: r.created_at, by: r.name || null })) });
+});
+api.post('/admin/loadtests', requireAdmin, (req, res) => {
+  const info = db.prepare('INSERT INTO loadtests (user_id, summary, created_at) VALUES (?, ?, ?)').run(req.user.id, JSON.stringify(sanitizeLoadtest(req.body)), now());
+  db.prepare('DELETE FROM loadtests WHERE id NOT IN (SELECT id FROM loadtests ORDER BY id DESC LIMIT 100)').run();
+  res.status(201).json({ id: Number(info.lastInsertRowid) });
+});
+api.delete('/admin/loadtests/:id', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM loadtests WHERE id = ?').run(Number(req.params.id));
+  res.json({ ok: true });
+});
 
 api.use((_req, res) => res.status(404).json({ error: 'not_found' }));

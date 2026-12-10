@@ -60,6 +60,7 @@ Every slide has:
 - **Users:** user management with *admin* and *presenter* roles, plus a profile photo and job title per presenter.
 - **Branding:** a custom app name and logo.
 - **Version:** the deployed version is shown under *Settings → General*.
+- **Server status:** live CPU, memory and participant figures for admins, plus a built-in load test tool (see [Load testing and server status](#load-testing-and-server-status)).
 
 | Dashboard | Editor |
 |---|---|
@@ -99,9 +100,69 @@ Without `PUBLIC_URL`, you can also set the public URL under *Settings → Genera
 
 > In production, use HTTPS through a reverse proxy with WebSocket support enabled (the app uses Socket.IO on `/socket.io`). Set `TRUST_PROXY=1` and `COOKIE_SECURE=true`.
 
+## Load testing and server status
+
+### Load test tool
+
+The image includes a tool that simulates many participants. They join with the code, answer a multiple-choice question, a word cloud, an open question and a scale, and send emoji reactions, while a presenter moves through the slides. The tool reports response times as well as the server's CPU, memory and event loop delay.
+
+Run it from **another computer** than the server, so the simulated participants do not compete with the server for CPU:
+
+```bash
+docker run --rm -it --entrypoint node your-dockerhub-name/awesomelivepoll \
+  tools/loadtest.mjs --url https://poll.example.com --email you@example.com --password 'your-password' --participants 200
+```
+
+| Option | Default | |
+|---|---|---|
+| `--participants` | `100` | number of simulated participants |
+| `--join-rate` | `10` | participants joining per second |
+| `--answer-time` | `8` | participants answer at a random moment within this many seconds |
+| `--reactions` | `0.3` | share of participants that also send a reaction on each slide |
+| `--transport` | `auto` | `auto` (like browsers), `websocket` or `polling` |
+| `--keep` | | keep the temporary test presentation |
+
+Notes:
+- The tool creates a temporary presentation called *Load test* and deletes it afterwards.
+- Use an administrator account, otherwise the server figures are not shown and the result is not saved. The account must already have its own password, not a temporary one.
+- The server accepts at most 2000 new participants per IP address per 10 minutes.
+- Run it outside events: it uses your server for real.
+
+**How to read the results:**
+- Response times under ~250 ms feel instant; under ~1 s is fine for a live poll.
+- The presenter screen collects new answers for at most 300 ms before it updates, so 300–600 ms there is expected.
+- A server delay (event loop, p99) above ~100 ms, or CPU close to 100 %, means the server is at its limit.
+
+**Reference results** (version 1.4.0, server and simulated participants on the same 4-core machine, 4 question slides):
+
+| Participants | New slide on all phones (p95) | Answer accepted (p95) | CPU peak (one core) | Memory |
+|---:|---:|---:|---:|---:|
+| 200 | 18 ms | 3 ms | 63 % | 121 MB |
+| 500 | 28 ms | 2 ms | 55 % | 154 MB |
+| 1000 | 83 ms | 2 ms | 51 % | 165 MB |
+
+The CPU peak occurs while participants join; during the questions it stays around 10–20 %. In practice, the venue's Wi-Fi and the reverse proxy are more likely to be the limit than the app.
+
+### Server status
+
+<p align="center"><img src="docs/screenshots/server-status.webp" alt="Server status page during a load test with 400 participants: live CPU, memory, delay and participant charts, active presentations and load test results" width="900"></p>
+
+Administrators find **Server status** in the top menu. The page refreshes every 2 seconds and shows:
+- **Live figures**, each with a status label (*Calm*, *Busy* or *At its limit*):
+  - CPU, as a share of one core;
+  - memory, compared with the container's memory limit when one is set;
+  - server delay (event loop, p99);
+  - participants online and active presentations;
+  - version and uptime.
+- **Charts of the last 15 minutes** for CPU, memory, delay and participants. Point at a chart (or use the arrow keys) to see exact values, or open *Show as table*. The server collects these figures itself, so the history is there even if the page was closed during the event.
+- **Active presentations**, with owner, current slide, participants and whether the presentation screen is open.
+- **Load test results**, stored automatically by the load test tool. Each result gets a verdict, and you can expand it for all response times and server figures.
+
+The same figures are available as JSON for monitoring tools at `/api/admin/stats` (administrators only).
+
 ## Docker Hub via GitHub Actions
 
-The workflow `.github/workflows/docker.yml` runs the tests, the security test and `npm audit`, builds a multi-arch image (amd64 + arm64) and pushes it to Docker Hub:
+The workflow `.github/workflows/docker.yml` runs the tests, the security test, a load test with 50 participants and `npm audit`, builds a multi-arch image (amd64 + arm64) and pushes it to Docker Hub:
 
 - a push to `main` produces the tags `latest` and `sha-xxxxxxx`;
 - a git tag `v1.2.3` produces the tags `1.2.3` and `1.2`. That version number is also shown in the app under *Settings → General*; otherwise the app shows the version from `package.json` plus the commit;
@@ -139,7 +200,7 @@ On every push to `main`, the description on Docker Hub is updated from [`DOCKERH
 - **Privacy:** participants are anonymous. They get a random per-presentation token cookie, and no personal data is stored unless a question asks for a name. The server enforces one answer per participant per question.
 - **Other:** the CSV export is protected against formula injection, and the container runs as a non-root user.
 
-The security test (`npm run test:security`) covers 50 scenarios: authentication, CSRF, IDOR between presenters, uploads, path traversal, XSS, realtime authorisation and brute-force limits. `npm audit` reports no known vulnerabilities.
+The security test (`npm run test:security`) covers 52 scenarios: authentication, CSRF, IDOR between presenters, uploads, path traversal, XSS, realtime authorisation and brute-force limits. `npm audit` reports no known vulnerabilities.
 
 ## Development
 
@@ -150,6 +211,7 @@ ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=development123 npm run dev
 npm test                # unit tests
 npm run build           # production build to dist/
 npm run test:security   # security test against a temporary server (after the build)
+npm run test:load       # load test against a temporary server (add e.g. -- --participants 500)
 ```
 
 Structure:

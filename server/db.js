@@ -101,6 +101,15 @@ const migrations = [
   `
   ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
   `,
+  // 5: resultaten van loadtests (tools/loadtest.mjs), te zien op de pagina Serverstatus.
+  `
+  CREATE TABLE loadtests (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    summary TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
