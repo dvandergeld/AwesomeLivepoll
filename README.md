@@ -133,6 +133,20 @@ Notes:
 - The presenter screen collects new answers for at most 300 ms before it updates, so 300–600 ms there is expected.
 - A server delay (event loop, p99) above ~100 ms, or CPU close to 100 %, means the server is at its limit.
 
+**Verdict.** Every stored result gets a verdict (*Good*, *Acceptable* or *Problems*). Expand a result to see **why**: each criterion with the measured value and the norm. *How is the verdict decided?* on the page lists all norms:
+
+| Criterion | Good | Acceptable |
+|---|---|---|
+| All participants could join, no errors | yes | – (otherwise Problems) |
+| Disconnects | 0 | up to 1% of participants |
+| New slide on all phones after *Next* (p95, server time) | ≤ 250 ms | ≤ 1000 ms |
+| Answer on presenter screen (p95, server time; includes up to 300 ms of deliberate bundling) | ≤ 600 ms | ≤ 1500 ms |
+| Answer processing (p95, server time) | ≤ 250 ms | ≤ 1000 ms |
+| Server delay (event loop p99, peak) | ≤ 50 ms | ≤ 100 ms |
+| CPU peak (one core) | ≤ 70% | ≤ 90% |
+
+Before the test, the tool measures the network round trip between the test computer and the server, and the verdict subtracts it. The verdict is therefore about the server, not about where you test from. The time to join is shown but not judged: it includes setting up a (secure) connection.
+
 **Reference results** (version 1.4.0, server and simulated participants on the same 4-core machine, 4 question slides):
 
 | Participants | New slide on all phones (p95) | Answer accepted (p95) | CPU peak (one core) | Memory |

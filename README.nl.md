@@ -133,6 +133,20 @@ Let op:
 - Het presentatiescherm verzamelt nieuwe antwoorden maximaal 300 ms voordat het bijwerkt, dus 300–600 ms is daar normaal.
 - Een serververtraging (event loop, p99) boven ~100 ms of een CPU rond 100 % betekent dat de server aan zijn grens zit.
 
+**Oordeel.** Elk opgeslagen resultaat krijgt een oordeel (*Goed*, *Acceptabel* of *Problemen*). Klap een resultaat open om te zien **waarom**: elk criterium met de gemeten waarde en de norm. Onder *Hoe wordt het oordeel bepaald?* op de pagina staan alle normen:
+
+| Criterium | Goed | Acceptabel |
+|---|---|---|
+| Alle deelnemers konden meedoen, geen fouten | ja | – (anders Problemen) |
+| Verbroken verbindingen | 0 | tot 1% van de deelnemers |
+| Nieuwe slide op alle telefoons na *Volgende* (p95, servertijd) | ≤ 250 ms | ≤ 1000 ms |
+| Antwoord op presentatiescherm (p95, servertijd; bevat tot 300 ms bewust bundelen) | ≤ 600 ms | ≤ 1500 ms |
+| Antwoord verwerken (p95, servertijd) | ≤ 250 ms | ≤ 1000 ms |
+| Serververtraging (event loop p99, piek) | ≤ 50 ms | ≤ 100 ms |
+| CPU-piek (één core) | ≤ 70% | ≤ 90% |
+
+De tool meet vóór de test de netwerk-rondreis tussen de testcomputer en de server, en het oordeel trekt die af. Het oordeel gaat dus over de server, niet over de plek vanwaar je test. De meedoentijd wordt getoond maar niet beoordeeld: die bevat het opzetten van een (beveiligde) verbinding.
+
 **Referentieresultaten** (versie 1.4.0, server en gesimuleerde deelnemers op dezelfde machine met 4 cores, 4 vraagslides):
 
 | Deelnemers | Nieuwe slide op alle telefoons (p95) | Antwoord ontvangen (p95) | CPU-piek (één core) | Geheugen |

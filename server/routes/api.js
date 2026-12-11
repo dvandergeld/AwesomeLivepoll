@@ -455,6 +455,7 @@ function sanitizeLoadtest(b) {
     slides: num(b?.slides, 1000),
     transport: ['auto', 'websocket', 'polling'].includes(b?.transport) ? b.transport : 'auto',
     durationS: num(b?.durationS),
+    rttMs: num(b?.rttMs, 60000),
     disconnects: num(b?.disconnects),
     reactions: num(b?.reactions),
     passed: b?.passed === true,

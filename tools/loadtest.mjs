@@ -206,6 +206,16 @@ async function main() {
   const first = await pollStats();
   console.log(`Server version ${settings.version?.version || '?'}${first ? '' : ' · server figures unavailable (log in as an administrator to see CPU and memory)'}`);
 
+  // Netwerk-rondreis tussen deze computer en de server: die zit in elke responstijd hieronder.
+  const rttSamples = [];
+  for (let i = 0; i < 10; i++) {
+    const t = now();
+    await fetch(`${URL_}/healthz`).then((r) => r.arrayBuffer()).catch(() => {});
+    rttSamples.push(now() - t);
+  }
+  const RTT = Math.round(pct(rttSamples, 50));
+  console.log(`Network round trip to the server: ~${RTT} ms (included in every response time below)`);
+
   const pres = await createPresentation();
   const stopStats = { stop: false };
   const statsLoop = (async () => {
@@ -312,7 +322,9 @@ async function main() {
   }
   const errList = Object.entries(errors);
   console.log(`\nErrors: ${errList.length ? errList.map(([k, v]) => `${k} ×${v}`).join(', ') : 'none'}`);
-  console.log('\nHow to read this: response times under ~250 ms feel instant; under ~1000 ms is fine for a live poll.');
+  console.log(`\nNetwork round trip to the server: ~${RTT} ms. "New slide", "answer accepted" and "presenter screen" include one round trip;`);
+  console.log('joining also includes setting up the (secure) connection, which takes extra round trips. The verdict on the Server status page subtracts the network.');
+  console.log('How to read this: response times under ~250 ms feel instant; under ~1000 ms is fine for a live poll.');
   console.log('The presenter screen updates at most every 300 ms, so ~300–600 ms there is expected.');
   console.log('Event loop p99 above ~100 ms or CPU near 100 % means the server is at its limit.');
   const passed = joined === PARTICIPANTS && !errList.some(([k]) => !k.includes('retried'));
@@ -321,7 +333,7 @@ async function main() {
   const summarise = (arr) => ({ p50: pct(arr, 50), p95: pct(arr, 95), p99: pct(arr, 99), max: arr.length ? Math.max(...arr) : null, count: arr.length });
   const peakOf = (f) => (peaks.length ? Math.max(...peaks.map(f)) : null);
   const summary = {
-    participantsRequested: PARTICIPANTS, participantsJoined: joined, slides: pres.slides.length - 1, transport: TRANSPORT,
+    participantsRequested: PARTICIPANTS, participantsJoined: joined, slides: pres.slides.length - 1, transport: TRANSPORT, rttMs: RTT,
     durationS: Math.round((now() - t0Run) / 1000), disconnects, reactions: reactionsSeen, passed,
     latencies: Object.fromEntries(Object.keys(LABELS).map((k) => [k, summarise(L[k])])), errors,
     server: {

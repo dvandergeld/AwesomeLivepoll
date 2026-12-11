@@ -365,7 +365,7 @@ img.avatar { object-fit: cover; background: var(--surface-2); }
 .chart-table table { margin-top: 4px; }
 .chart-table .table { max-height: 220px; }
 .table.compact th, .table.compact td { padding: 6px 10px; }
-.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table-card { position: relative; padding: 6px 12px; overflow-x: auto; }
 .lt-row { cursor: pointer; }
 .lt-row:hover td { background: var(--surface-2); }
@@ -377,6 +377,22 @@ img.avatar { object-fit: cover; background: var(--surface-2); }
 .lt-detail-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; padding: 8px 4px; }
 .lt-detail-grid h3 { font-size: 13px; margin-bottom: 8px; }
 .lt-details .table td { background: transparent; }
+.lt-verdict { background: var(--surface); border-radius: 12px; padding: 14px 16px; margin: 4px 0 18px; }
+.lt-verdict h3 { font-size: 14px; margin-bottom: 10px; }
+.lt-verdict .small { font-size: 12.5px; margin-top: 4px; }
+.crit-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.crit { display: flex; gap: 10px; align-items: flex-start; }
+.crit-icon { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.crit-good .crit-icon { background: #E7F7EA; color: #0a8a1d; }
+.crit-warning .crit-icon { background: #FEF4DC; color: #B77D00; }
+.crit-critical .crit-icon { background: #FCE9E9; color: #dc3c3d; }
+.crit-text { display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; min-width: 0; }
+.crit-text strong { font-weight: 650; }
+.crit-norm { color: var(--muted); font-size: 12.5px; }
+.verdict-help { padding: 12px 18px; margin-bottom: 12px; }
+.verdict-help summary { cursor: pointer; font-weight: 650; min-height: 32px; display: flex; align-items: center; }
+.verdict-help p { margin: 10px 0; font-size: 14px; color: var(--muted); max-width: 90ch; }
+.verdict-help td { vertical-align: top; font-size: 13.5px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13.5px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-variant-numeric: tabular-nums; }

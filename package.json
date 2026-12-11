@@ -1,6 +1,6 @@
 {
   "name": "awesomelivepoll",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "description": "Live polling voor events: presentator-backend, presentatiemodus en deelnemers via smartphone.",

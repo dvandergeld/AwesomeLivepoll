@@ -137,20 +137,107 @@ function LineChart({ title, unit, data, format, max, reference, lang }) {
 /* ---------------- Loadtests ---------------- */
 const LAT_KEYS = ['slide', 'presenter', 'answer', 'join'];
 
-function verdict(lt) {
-  if (!lt.passed) return 'critical';
-  const worst = Math.max(0, ...['slide', 'answer', 'join'].map((k) => lt.latencies?.[k]?.p95 ?? 0));
-  const loop = lt.server?.loopP99Peak ?? 0;
-  if (worst < 250 && loop < 50) return 'good';
-  if (worst < 1000 && loop < 100) return 'warning';
-  return 'critical';
+/**
+ * Normen achter het oordeel van een loadtest. De netwerktijd tussen testcomputer en server wordt afgetrokken
+ * waar die meetelt, zodat het oordeel over de server gaat en niet over de plek vanwaar getest is.
+ * Het oordeel is het slechtste niveau van alle criteria. Meedoen wordt getoond maar niet beoordeeld:
+ * dat bevat het opzetten van een (beveiligde) verbinding, wat een paar extra netwerk-rondreizen kost.
+ */
+export const NORMS = {
+  delivery: [250, 1000], // ms, p95 nieuwe slide op alle telefoons, min één netwerk-rondreis
+  presenter: [600, 1500], // ms, p95 antwoord op presentatiescherm, min netwerk (bevat bewust tot 300 ms bundelen)
+  answer: [250, 1000], // ms, p95 antwoord verwerkt, min netwerk
+  loop: [50, 100], // ms, event-loopvertraging p99 (piek)
+  cpu: [70, 90], // % van één core (piek)
+};
+const ORDER = ['good', 'warning', 'critical'];
+const levelOf = (v, [good, warn]) => (v <= good ? 'good' : v <= warn ? 'warning' : 'critical');
+
+export function evaluateTest(lt) {
+  // Oudere resultaten hebben geen gemeten rondreis; 'antwoord ontvangen' (p50) is één rondreis en dus een goede schatting.
+  const rtt = lt.rttMs ?? lt.latencies?.answer?.p50 ?? 0;
+  const realErrors = Object.entries(lt.errors || {}).filter(([k]) => !k.includes('retried'));
+  const criteria = [];
+  const allIn = lt.participantsJoined === lt.participantsRequested && realErrors.length === 0 && lt.passed !== false;
+  criteria.push({ key: 'participants', level: allIn ? 'good' : 'critical', joined: lt.participantsJoined, requested: lt.participantsRequested, errors: realErrors });
+  const dc = lt.disconnects ?? 0;
+  criteria.push({ key: 'disconnects', level: dc === 0 ? 'good' : dc <= (lt.participantsRequested || 0) * 0.01 ? 'warning' : 'critical', value: dc });
+  for (const key of ['delivery', 'presenter', 'answer']) {
+    const total = lt.latencies?.[{ delivery: 'slide', presenter: 'presenter', answer: 'answer' }[key]]?.p95;
+    if (total == null) continue;
+    const server = Math.max(0, total - rtt);
+    criteria.push({ key, level: levelOf(server, NORMS[key]), server, total, norm: NORMS[key] });
+  }
+  if (lt.server?.loopP99Peak != null) criteria.push({ key: 'loop', level: levelOf(lt.server.loopP99Peak, NORMS.loop), value: lt.server.loopP99Peak, norm: NORMS.loop });
+  if (lt.server?.cpuPeak != null) criteria.push({ key: 'cpu', level: levelOf(lt.server.cpuPeak, NORMS.cpu), value: lt.server.cpuPeak, norm: NORMS.cpu, unit: '%' });
+  const verdict = criteria.reduce((w, c) => (ORDER.indexOf(c.level) > ORDER.indexOf(w) ? c.level : w), 'good');
+  return { verdict, criteria, rtt, measured: lt.rttMs != null };
+}
+
+function CritIcon({ level }) {
+  const Icon = { good: CheckCircle2, warning: AlertTriangle, critical: XCircle }[level];
+  return <span className="crit-icon"><Icon size={16} aria-hidden /></span>;
+}
+
+function normText(t, nf, norm, unit = 'ms') {
+  return t('status.crit.norm', { good: `${nf(norm[0], 0)} ${unit}`, warn: `${nf(norm[1], 0)} ${unit}` });
+}
+
+function CriteriaList({ ev, nf }) {
+  const { t } = useT();
+  const value = (c) => {
+    if (c.key === 'participants') return `${c.joined}/${c.requested} · ${c.errors.length ? c.errors.map(([k, v]) => `${k} ×${v}`).join(', ') : t('status.crit.noErrors')}`;
+    if (c.key === 'disconnects') return String(c.value);
+    if (c.server != null) return t('status.crit.serverValue', { server: nf(c.server, 0), total: nf(c.total, 0), rtt: nf(ev.rtt, 0) });
+    return `${nf(c.value)} ${c.unit || 'ms'}`;
+  };
+  return (
+    <ul className="crit-list">
+      {ev.criteria.map((c) => (
+        <li key={c.key} className={`crit crit-${c.level}`}>
+          <CritIcon level={c.level} />
+          <span className="crit-text">
+            <strong>{t(`status.crit.${c.key}`)} <span className="sr-only">({t(`status.verdict.${c.level}`)})</span></strong>
+            <span>{value(c)}</span>
+            <span className="crit-norm">{c.norm ? normText(t, nf, c.norm, c.unit) : t(`status.crit.${c.key}Norm`)}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Uitleg hoe het oordeel tot stand komt, boven de lijst met resultaten. */
+function VerdictHelp({ nf }) {
+  const { t } = useT();
+  const rows = [
+    ['participants', t('status.crit.participantsNorm')],
+    ['disconnects', t('status.crit.disconnectsNorm')],
+    ...['delivery', 'presenter', 'answer', 'loop'].map((k) => [k, normText(t, nf, NORMS[k])]),
+    ['cpu', normText(t, nf, NORMS.cpu, '%')],
+  ];
+  return (
+    <details className="card verdict-help">
+      <summary>{t('status.helpTitle')}</summary>
+      <p>{t('status.helpIntro')}</p>
+      <table className="table compact">
+        <thead><tr><th>{t('status.helpCriterion')}</th><th>{t('status.helpNorm')}</th></tr></thead>
+        <tbody>
+          {rows.map(([k, norm]) => (
+            <tr key={k}><td><strong>{t(`status.crit.${k}`)}</strong><br /><span className="muted">{t(`status.crit.${k}Help`)}</span></td><td>{norm}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p>{t('status.helpNetwork')}</p>
+    </details>
+  );
 }
 
 function LoadtestRow({ lt, nf, lang, onDelete }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const ms = (v) => (v == null ? '–' : `${nf(v, 0)} ms`);
-  const slide = lt.latencies?.slide;
+  const ev = evaluateTest(lt);
   const toggle = () => setOpen((o) => !o);
   return (
     <>
@@ -162,10 +249,10 @@ function LoadtestRow({ lt, nf, lang, onDelete }) {
           </button>
         </td>
         <td className="num">{lt.participantsJoined}/{lt.participantsRequested}</td>
-        <td className="num">{ms(slide?.p95)}</td>
+        <td className="num">{ev.measured ? '' : '~'}{ms(ev.rtt)}</td>
         <td className="num">{lt.server?.cpuPeak == null ? '–' : `${nf(lt.server.cpuPeak)} %`}</td>
         <td className="num">{lt.server?.rssPeakMB == null ? '–' : `${nf(lt.server.rssPeakMB, 0)} MB`}</td>
-        <td><StatusChip lvl={verdict(lt)} kind="verdict" /></td>
+        <td><StatusChip lvl={ev.verdict} kind="verdict" /></td>
         <td className="table-actions">
           <button type="button" className="btn btn-ghost btn-sm btn-icon" title={t('common.delete')} aria-label={t('common.delete')} onClick={onDelete}><Trash2 size={16} /></button>
         </td>
@@ -173,6 +260,11 @@ function LoadtestRow({ lt, nf, lang, onDelete }) {
       {open && (
         <tr className="lt-details">
           <td colSpan={7}>
+            <div className="lt-verdict">
+              <h3>{t('status.whyVerdict', { verdict: t(`status.verdict.${ev.verdict}`) })}</h3>
+              <CriteriaList ev={ev} nf={nf} />
+              <p className="muted small">{t(ev.measured ? 'status.rttNote' : 'status.rttNoteEstimated', { rtt: nf(ev.rtt, 0) })}</p>
+            </div>
             <div className="lt-detail-grid">
               <div>
                 <h3>{t('status.ltTimes')}</h3>
@@ -234,7 +326,7 @@ function Loadtests({ list, nf, lang, reload }) {
       <table className="table lt-table">
         <thead>
           <tr>
-            <th>{t('status.ltWhen')}</th><th className="num">{t('status.ltParticipants')}</th><th className="num">{t('status.ltSlideP95')}</th>
+            <th>{t('status.ltWhen')}</th><th className="num">{t('status.ltParticipants')}</th><th className="num">{t('status.ltNetwork')}</th>
             <th className="num">{t('status.ltCpu')}</th><th className="num">{t('status.ltMemory')}</th><th>{t('status.ltVerdict')}</th>
             <th><span className="sr-only">{t('common.actions')}</span></th>
           </tr>
@@ -361,6 +453,7 @@ export default function Status() {
 
       <h2 className="section-title">{t('status.loadtests')}</h2>
       <p className="muted section-sub">{t('status.loadtestsSub')}</p>
+      <VerdictHelp nf={nf} />
       {tests ? <Loadtests list={tests} nf={nf} lang={lang} reload={loadTests} /> : <Spinner />}
     </div>
   );
